@@ -21,6 +21,7 @@ builder.Services
     .AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddZuiRuntime();
+builder.Services.AddBlazorHyperWebSecurity();
 builder.Services.AddZFrameworkWeb(
     new SemanticVersion("0.1.0"),
     plugins =>
@@ -88,6 +89,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.UseBlazorHyperSecurityHeaders(app.Environment);
 
 if (!app.Environment.IsDevelopment())
 {
@@ -108,6 +110,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode(options =>
+        options.ContentSecurityFrameAncestorsPolicy = "'none'");
 
 app.Run();

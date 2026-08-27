@@ -34,6 +34,9 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
     [Inject]
     public ZuiDiagnosticsRegistry DiagnosticsRegistry { get; set; } = null!;
 
+    [Inject]
+    public IZuiRenderOptionsProvider RenderOptionsProvider { get; set; } = null!;
+
     [Parameter, EditorRequired]
     public Action<Ui> Compose { get; set; } = null!;
 
@@ -42,6 +45,9 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
 
     [Parameter]
     public ZuiRenderOptions? Options { get; set; }
+
+    [CascadingParameter]
+    public ZuiRenderOptions? AmbientOptions { get; set; }
 
     protected override void OnInitialized()
     {
@@ -52,7 +58,7 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
             BehaviorBrowserBridge,
             BehaviorRegistry,
             DispatchAsync,
-            Options);
+            Options ?? AmbientOptions ?? RenderOptionsProvider.GetOptions());
         _diagnosticsSubscription = DiagnosticsRegistry.Register(
             _session.Id,
             CssRegistry,

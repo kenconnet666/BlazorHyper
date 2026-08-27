@@ -25,6 +25,12 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
     [Inject]
     public IServiceProvider Services { get; set; } = null!;
 
+    [Inject]
+    public IZuiRenderOptionsProvider RenderOptionsProvider { get; set; } = null!;
+
+    [CascadingParameter]
+    public ZuiRenderOptions? AmbientRenderOptions { get; set; }
+
     [Parameter, EditorRequired]
     public string Path { get; set; } = "/";
 
@@ -210,7 +216,7 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
             match.Values,
             page,
             lease,
-            ZuiRenderOptions.Development with
+            (AmbientRenderOptions ?? RenderOptionsProvider.GetOptions()) with
             {
                 PluginEntry = registration.Owner.EntryId.Value,
                 PluginGeneration = registration.Owner.Generation.Value,

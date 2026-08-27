@@ -19,6 +19,27 @@ public sealed record ZuiRenderOptions(
         new(false, CssBuildOptions.Default);
 }
 
+public interface IZuiRenderOptionsProvider
+{
+    ZuiRenderOptions GetOptions(
+        string? pluginEntry = null,
+        long? pluginGeneration = null,
+        string? page = null);
+}
+
+public sealed class DefaultZuiRenderOptionsProvider : IZuiRenderOptionsProvider
+{
+    public ZuiRenderOptions GetOptions(
+        string? pluginEntry = null,
+        long? pluginGeneration = null,
+        string? page = null) => ZuiRenderOptions.Development with
+    {
+        PluginEntry = pluginEntry,
+        PluginGeneration = pluginGeneration,
+        Page = page
+    };
+}
+
 public sealed class UiRenderSession : IAsyncDisposable
 {
     private readonly Lock _gate = new();

@@ -1,14 +1,19 @@
-<Router AppAssembly="typeof(Routes).Assembly"
-        AdditionalAssemblies="_frameworkRouteAssemblies">
-    <Found Context="routeData">
-        <ApplicationFrame>
-            <RouteView RouteData="routeData" />
-        </ApplicationFrame>
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-</Router>
+<CascadingValue Value="RenderOptions" IsFixed="true">
+    <Router AppAssembly="typeof(Routes).Assembly"
+            AdditionalAssemblies="_frameworkRouteAssemblies">
+        <Found Context="routeData">
+            <ApplicationFrame>
+                <RouteView RouteData="routeData" />
+            </ApplicationFrame>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+    </Router>
+</CascadingValue>
 
 @code {
     private static readonly IReadOnlyList<Assembly> _frameworkRouteAssemblies =
         [typeof(PluginRouteHost).Assembly];
+
+    [Parameter, EditorRequired]
+    public ZuiRenderOptions RenderOptions { get; set; } = null!;
 }

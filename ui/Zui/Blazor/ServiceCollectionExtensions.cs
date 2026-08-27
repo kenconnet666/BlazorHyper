@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<CssRegistry>();
         services.TryAddScoped<ReactiveRuntime>();
         services.TryAddSingleton<ZuiDiagnosticsRegistry>();
+        services.TryAddScoped<IZuiRenderOptionsProvider, DefaultZuiRenderOptionsProvider>();
         services.TryAddSingleton<ZBehaviorRegistry>();
         services.TryAddScoped<ICssBrowserBridge, CssBrowserBridge>();
         services.TryAddScoped<IBehaviorBrowserBridge, BehaviorBrowserBridge>();

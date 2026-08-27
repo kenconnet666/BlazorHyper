@@ -7,12 +7,12 @@
     <meta name="color-scheme" content="dark" />
     <BasePath />
     <ResourcePreloader />
-    <ImportMap />
+    <ImportMap AdditionalAttributes="_importMapAttributes" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes RenderOptions="_renderOptions" @rendermode="InteractiveServer" />
     @if (HostEnvironment.IsDevelopment())
     {
         <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
@@ -29,4 +29,17 @@
 
 @code {
     [Inject] private IWebHostEnvironment HostEnvironment { get; set; } = null!;
+    [Inject] private IZuiRenderOptionsProvider RenderOptionsProvider { get; set; } = null!;
+
+    private ZuiRenderOptions _renderOptions = ZuiRenderOptions.Development;
+
+    protected override void OnInitialized()
+    {
+        _renderOptions = RenderOptionsProvider.GetOptions();
+    }
+
+    private IReadOnlyDictionary<string, object>? _importMapAttributes =>
+        _renderOptions.StyleNonce is null
+            ? null
+            : new Dictionary<string, object> { ["nonce"] = _renderOptions.StyleNonce };
 }

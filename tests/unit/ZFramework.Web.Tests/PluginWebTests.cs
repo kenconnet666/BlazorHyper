@@ -4,9 +4,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.HtmlRendering;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Hosting;
 using Xunit;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
@@ -20,6 +23,51 @@ namespace ZFramework.Web.Tests;
 public sealed class PluginWebTests
 {
     private static readonly SemanticVersion HostApi = new("0.1.0");
+
+    [Fact]
+    public async Task Production_security_headers_and_runtime_css_share_one_nonce()
+    {
+        var environment = new TestEnvironment(Environments.Production);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IHostEnvironment>(environment);
+        services.AddZuiRuntime();
+        services.AddBlazorHyperWebSecurity();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        var application = new ApplicationBuilder(provider);
+        string? nonce = null;
+        application.UseBlazorHyperSecurityHeaders(environment);
+        application.Run(async context =>
+        {
+            await using AsyncServiceScope reroutedScope = provider.CreateAsyncScope();
+            context.RequestServices = reroutedScope.ServiceProvider;
+            ZuiRenderOptions options = context.RequestServices
+                .GetRequiredService<IZuiRenderOptionsProvider>()
+                .GetOptions();
+            Assert.Equal(CssCspMode.Strict, options.Css.CspMode);
+            Assert.NotNull(options.StyleNonce);
+            nonce = options.StyleNonce;
+            await context.Response.WriteAsync("ok");
+        });
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = http;
+
+        await application.Build()(http);
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = null;
+
+        Assert.Contains(
+            $"'nonce-{nonce}'",
+            http.Response.Headers.ContentSecurityPolicy.ToString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "connect-src 'self'",
+            http.Response.Headers.ContentSecurityPolicy.ToString(),
+            StringComparison.Ordinal);
+        Assert.Equal("nosniff", http.Response.Headers.XContentTypeOptions);
+        Assert.Equal("DENY", http.Response.Headers.XFrameOptions);
+        Assert.Equal("no-referrer", http.Response.Headers["Referrer-Policy"]);
+    }
 
     [Fact]
     public async Task Hosted_plugin_profile_activates_and_drains_the_runtime()
@@ -292,6 +340,14 @@ public sealed class PluginWebTests
                 new HashSet<PermissionId> { permission }));
             return ValueTask.CompletedTask;
         }
+    }
+
+    private sealed class TestEnvironment(string name) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "ZFramework.Web.Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     private sealed class ManualDispatcher : IReactiveDispatcher
