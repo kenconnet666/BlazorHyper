@@ -18,6 +18,8 @@ public interface ICommandRegistry { CommandRegistration Add(CommandDescriptor de
 
 所有 registration 都有 stable ID、version、owner、generation、permission、data classification、timeout、size budget、pagination 和 cancellation，并作为 owner Effect 可逆撤销。对外 catalog 来自一次不可变 snapshot。
 
+实现约束：Observation/Action/Inspector/Command 使用 plugin generation-local contribution store；调用先固定 `PluginRuntimeSnapshot` 再获取 owner lease。权限拒绝、approval 拒绝、成功、异常和取消都进入相关 timeline/audit，不允许 MCP、DevTools 或测试绕过服务直接调用 handler。
+
 ## 2. 一致性 Envelope
 
 ```csharp
@@ -149,4 +151,3 @@ public sealed record DevObjectHandle(
 - production profile 不发布 reflection 且错误配置 fail-fast；
 - Browser Bridge 能把 DOM、CSS、console/network 与 server owner/source/generation 对齐；
 - snapshot diff 和 `why` API 能解释 reload、pending、render、effect、CSS 与 cache 状态变化。
-

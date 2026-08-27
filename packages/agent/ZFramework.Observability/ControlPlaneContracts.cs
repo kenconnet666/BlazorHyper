@@ -1,0 +1,119 @@
+using System.Text.Json.Nodes;
+using ZFramework.Abstractions;
+
+namespace ZFramework.Observability;
+
+public readonly record struct ControlPlaneId
+{
+    public ControlPlaneId(string value)
+    {
+        Value = new ContributionId(value).Value;
+    }
+
+    public string Value { get; }
+    public override string ToString() => Value;
+}
+
+public enum DataClassification
+{
+    Public,
+    Internal,
+    Confidential,
+    Secret
+}
+
+public enum ActionRisk
+{
+    ReadOnly,
+    Reversible,
+    Stateful,
+    Destructive,
+    ArbitraryCodeExecution
+}
+
+public sealed record ObservationDescriptor(
+    ControlPlaneId Id,
+    string Title,
+    string Version,
+    DataClassification Classification,
+    TimeSpan Timeout,
+    int MaximumResponseBytes,
+    string? RequiredScope = null);
+
+public sealed record ActionDescriptor(
+    ControlPlaneId Id,
+    string Title,
+    string Version,
+    ActionRisk Risk,
+    IReadOnlySet<string> RequiredScopes,
+    bool RequiresApproval,
+    bool SupportsDryRun,
+    TimeSpan Timeout,
+    string AuditCategory);
+
+public sealed record InspectorDescriptor(
+    ControlPlaneId Id,
+    string Title,
+    string Icon,
+    string Version);
+
+public sealed record CommandDescriptor(
+    ControlPlaneId Id,
+    string Title,
+    string Version,
+    ActionRisk Risk,
+    IReadOnlySet<string> RequiredScopes);
+
+public sealed record ObservationRegistration(
+    ObservationDescriptor Descriptor,
+    Func<JsonNode?, ObservationContext, ValueTask<JsonNode?>> Read);
+
+public sealed record ActionRegistration(
+    ActionDescriptor Descriptor,
+    Func<JsonNode?, ActionContext, ValueTask<JsonNode?>> Execute);
+
+public sealed record ObservationContext(
+    string CorrelationId,
+    PluginOwner Owner,
+    CancellationToken CancellationToken);
+
+public sealed record ActionContext(
+    string CorrelationId,
+    PluginOwner Owner,
+    bool DryRun,
+    CancellationToken CancellationToken);
+
+public sealed record ControlPlaneCaller(
+    string Subject,
+    IReadOnlySet<string> Scopes,
+    bool Approved);
+
+public sealed record ObservationEnvelope(
+    JsonNode? Data,
+    long HostGeneration,
+    IReadOnlyDictionary<string, long> PluginGenerations,
+    long ClusterEpoch,
+    DateTimeOffset CapturedAt,
+    bool Truncated,
+    string? NextCursor,
+    RedactionSummary Redaction,
+    string CorrelationId);
+
+public sealed record RedactionSummary(int FieldsRemoved, DataClassification MaximumClassification);
+
+public sealed record InspectorNode(
+    string Id,
+    string Label,
+    string? Icon,
+    IReadOnlyList<string> Tags,
+    bool HasChildren,
+    string? Source,
+    PluginOwner? Owner);
+
+public static class ControlPlaneCatalogs
+{
+    public static ContributionCatalogId Observations { get; } = new("z.agent.observations");
+    public static ContributionCatalogId Actions { get; } = new("z.agent.actions");
+    public static ContributionCatalogId Inspectors { get; } = new("z.agent.inspectors");
+    public static ContributionCatalogId Commands { get; } = new("z.agent.commands");
+}
