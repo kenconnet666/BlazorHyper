@@ -102,8 +102,8 @@ PluginGenerationManager.ApplyAsync 流程。
 | Components/Routes.razor | Router、RouteView、FocusOnNavigate | 保留或收敛为极薄框架壳 |
 | Components/_Imports.razor | Razor 编译作用域 import | 保留；它不是业务 UI |
 | Components/Pages/Home.razor | HomeView 的 routable adapter | 已由生成式 C# route adapter 替代 |
-| Components/Pages/Error.razor | Host 错误页 adapter | 下沉为 ZFramework.Web 内建 Host 页面 |
-| Components/Pages/NotFound.razor | Host 404 adapter | 下沉为 ZFramework.Web 内建 Host 页面 |
+| Components/Pages/Error.razor | Host 错误页 adapter | 已由纯 C# ErrorPage 替代 |
+| Components/Pages/NotFound.razor | Host 404 adapter | 已由纯 C# NotFoundPage 替代 |
 
 ### 4.2 不追求物理上的零 Razor
 

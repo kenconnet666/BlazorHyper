@@ -27,6 +27,7 @@ builder.Services.AddZFrameworkWeb(
 builder.Services.AddZFrameworkObservability();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationStateProvider, SamplePluginAuthenticationStateProvider>();
 
 if (builder.Environment.IsDevelopment())
