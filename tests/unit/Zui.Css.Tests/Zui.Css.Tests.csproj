@@ -6,7 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
-    <ProjectReference Include="..\..\..\packages\zui\Zui.Css\Zui.Css.csproj" />
-    <ProjectReference Include="..\..\..\packages\zui\Zui.Css.Metadata\Zui.Css.Metadata.csproj" />
+    <ProjectReference Include="..\..\..\ui\Zui\Zui.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\contracts\ZFramework.Sample.Contracts\ZFramework.Sample.Contracts.csproj" />
     <ProjectReference Include="..\..\..\packages\web\ZFramework.Web\ZFramework.Web.csproj" />
-    <ProjectReference Include="..\..\..\packages\zui\Zui.Components\Zui.Components.csproj" />
-    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Generators\ZFramework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\ui\Zui.Components\Zui.Components.csproj" />
   </ItemGroup>
 </Project>

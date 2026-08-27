@@ -7,6 +7,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
-    <ProjectReference Include="..\..\..\packages\zui\Zui.Components\Zui.Components.csproj" />
+    <ProjectReference Include="..\..\..\ui\Zui.Components\Zui.Components.csproj" />
   </ItemGroup>
 </Project>

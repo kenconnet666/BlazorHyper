@@ -10,7 +10,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\kernel\ZFramework.Plugins\ZFramework.Plugins.csproj" />
-    <ProjectReference Include="..\..\agent\ZFramework.Mcp\ZFramework.Mcp.csproj" />
+    <ProjectReference Include="..\..\agent\ZFramework.DevTools\ZFramework.DevTools.csproj" />
     <ProjectReference Include="..\..\web\ZFramework.Web.DevServer\ZFramework.Web.DevServer.csproj" />
   </ItemGroup>
   <ItemGroup>

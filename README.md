@@ -15,8 +15,24 @@ components through WebView.
 dotnet restore .\BlazorHyper.slnx
 dotnet build .\BlazorHyper.slnx -c Release --no-restore
 dotnet test --solution .\BlazorHyper.slnx -c Release --no-build --no-progress
-dotnet watch --project .\BlazorHyper\BlazorHyper.csproj run
+dotnet watch --project .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj run
 ```
+
+## Repository layout
+
+- `apps/web/BlazorHyper.Web`: the single executable development/reference host. It owns only
+  ASP.NET Core startup, the Blazor routing shell, and pure-C# example compositions.
+- `ui`: the three-project UI workspace (`Zui`, optional `Zui.Components`, and compile-time
+  `Zui.Generators`).
+- `packages/kernel|web|agent|providers|tooling`: non-UI framework packages grouped by responsibility.
+- `plugins`: independently reloadable plugin examples and shared contracts.
+- `tests/unit|integration|plugin-fixtures`: focused test projects and disposable plugin fixtures.
+- `docs` and `eng`: architecture/acceptance contracts and repository automation.
+
+The former `BlazorHyper.Client` Razor library was removed: Interactive Server has no separately
+deployed browser client, so a second project only added an assembly and hot-reload boundary.
+Application CSS is emitted from the typed C# runtime DSL. The two small ES modules under
+`ui/Zui/wwwroot` are framework-owned browser bridges and remain auditable source.
 
 Run the repository verification entrypoint:
 
@@ -47,9 +63,9 @@ nullable reference types and the analyzer rejects writes from computed calculati
 
 ## UI layers
 
-- `Zui.Dom`, `Zui.Css`, `Zui.Blazor`: complete public typed HTML/SVG/CSS primitives. Users can
-  build a page with `DIV`, `BUTTON`, and runtime CSS alone.
-- `Zui.Behaviors`: typed, owner-scoped browser attachments with mount/update/dispose and built-in
+- `Zui` contains the complete typed HTML/SVG/CSS primitives, ordinary-C# reactivity, Blazor
+  renderer, and typed owner-scoped browser behaviors. Users can build a page with `DIV`, `BUTTON`,
+  and runtime CSS alone; built-ins include
   autofocus, focus trap, keyboard dismissal, and DOM-safe Top Layer portals.
 - `Zui.Components`: a deliberately small shared component set (`ZCard`, `ZRow`, `ZButton`,
   `ZTextField`, `ZDialog`, `ZTable`, and related basics), built only from those public primitives.
@@ -93,7 +109,7 @@ and generation invalidation.
 Arbitrary invocation is intentionally available for local development but is off by default:
 
 ```powershell
-dotnet run --project .\BlazorHyper\BlazorHyper.csproj `
+dotnet run --project .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj `
   --environment Development `
   --BlazorHyper:DevReflection:Mode=Invoke
 ```

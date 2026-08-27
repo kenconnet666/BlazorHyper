@@ -18,9 +18,9 @@ try {
     dotnet test --solution $solutionPath -c Release --no-build --no-progress
     if ($LASTEXITCODE -ne 0) { throw 'Test suite failed.' }
 
-    node --check .\packages\zui\Zui.Blazor\wwwroot\zui-css.js
+    node --check .\ui\Zui\wwwroot\zui-css.js
     if ($LASTEXITCODE -ne 0) { throw 'zui-css.js syntax check failed.' }
-    node --check .\packages\zui\Zui.Blazor\wwwroot\zui-behaviors.js
+    node --check .\ui\Zui\wwwroot\zui-behaviors.js
     if ($LASTEXITCODE -ne 0) { throw 'zui-behaviors.js syntax check failed.' }
 
     if ($Security) {

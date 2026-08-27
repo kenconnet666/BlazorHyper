@@ -2,7 +2,7 @@
 
 > 状态：Approved for implementation  
 > 版本：0.1  
-> 适用范围：`Zui.Css.Metadata`、`Zui.Css`、`Zui.Css.Generators`、`Zui.Css.Blazor`
+> 适用范围：`Zui` 程序集中的 `Zui.Css` 与 `Zui.Css.Metadata` 命名空间、`Zui.Generators`
 
 ## 1. 单一语义模型
 

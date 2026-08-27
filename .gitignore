@@ -7,5 +7,12 @@ riderModule.iml
 .vs/
 artifacts/
 TestResults/
+
+# Generated or vendored browser assets. Framework-owned bridge source remains tracked.
+**/wwwroot/lib/
+*.min.css
+*.min.js
+*.css.map
+*.js.map
 *.user
 *.suo

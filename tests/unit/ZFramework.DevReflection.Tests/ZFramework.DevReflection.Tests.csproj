@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
-    <ProjectReference Include="..\..\..\packages\agent\ZFramework.DevReflection\ZFramework.DevReflection.csproj" />
+    <ProjectReference Include="..\..\..\packages\agent\ZFramework.DevTools\ZFramework.DevTools.csproj" />
   </ItemGroup>
 </Project>

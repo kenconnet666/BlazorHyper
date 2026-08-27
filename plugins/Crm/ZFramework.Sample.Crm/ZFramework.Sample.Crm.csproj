@@ -6,11 +6,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\contracts\ZFramework.Sample.Contracts\ZFramework.Sample.Contracts.csproj" />
     <ProjectReference Include="..\..\..\packages\web\ZFramework.Web\ZFramework.Web.csproj" />
-    <ProjectReference Include="..\..\..\packages\zui\Zui.Components\Zui.Components.csproj" />
+    <ProjectReference Include="..\..\..\ui\Zui.Components\Zui.Components.csproj" />
     <ProjectReference Include="..\..\..\packages\providers\ZFramework.Cluster\ZFramework.Cluster.csproj" />
     <ProjectReference Include="..\..\..\packages\providers\ZFramework.Redis\ZFramework.Redis.csproj" />
     <ProjectReference Include="..\..\..\packages\providers\ZFramework.Postgres\ZFramework.Postgres.csproj" />
-    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Generators\ZFramework.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\..\packages\tooling\Zui.Generators\Zui.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\ui\Zui.Generators\Zui.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

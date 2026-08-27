@@ -3,6 +3,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="xunit.v3" />
-    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Analyzers\ZFramework.Analyzers.csproj" />
+    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Tooling\ZFramework.Tooling.csproj" />
   </ItemGroup>
 </Project>

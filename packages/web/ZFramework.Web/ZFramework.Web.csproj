@@ -8,7 +8,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\kernel\ZFramework.Abstractions\ZFramework.Abstractions.csproj" />
     <ProjectReference Include="..\..\kernel\ZFramework.Plugins\ZFramework.Plugins.csproj" />
-    <ProjectReference Include="..\..\zui\Zui.Blazor\Zui.Blazor.csproj" />
+    <ProjectReference Include="..\..\..\ui\Zui\Zui.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

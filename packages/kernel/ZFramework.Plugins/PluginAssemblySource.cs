@@ -49,12 +49,8 @@ public static class PluginAssemblySource
             "ZFramework.Web" or
             "ZFramework.Observability" or
             "ZFramework.Postgres" or
-            "Zui.Blazor" or
-            "Zui.Reactivity" or
-            "Zui.Css" or
-            "Zui.Css.Metadata" or
-            "Zui.Dom" or
-            "Zui.Behaviors" ||
+            "Zui" or
+            "Zui.Components" ||
         name.EndsWith(".Contracts", StringComparison.Ordinal);
 
     private static ValueTask<PluginInstance> LoadAsync(

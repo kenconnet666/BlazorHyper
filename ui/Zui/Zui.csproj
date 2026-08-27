@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Description>Pure-C# reactive UI runtime, typed DOM/CSS DSL, behaviors, and Blazor renderer.</Description>
+    <PackageId>Zui</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="Css/Metadata/catalog/**/*;Dom/catalog/**/*" />
+    <None Remove="Css/Metadata/catalog/**/*;Dom/catalog/**/*" />
+    <EmbeddedResource Include="Css/Metadata/catalog/**/*" />
+    <None Include="Css/Metadata/catalog/**/*"
+          Pack="true"
+          PackagePath="catalog/css/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="Dom/catalog/**/*"
+          Pack="true"
+          PackagePath="catalog/dom/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

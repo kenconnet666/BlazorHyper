@@ -32,8 +32,8 @@ public static partial class ScaffoldGenerator
             frameworkRoot,
             [
                 "packages/web/ZFramework.Web/ZFramework.Web.csproj",
-                "packages/zui/Zui.Blazor/Zui.Blazor.csproj",
-                "packages/zui/Zui.Components/Zui.Components.csproj"
+                "ui/Zui/Zui.csproj",
+                "ui/Zui.Components/Zui.Components.csproj"
             ],
             includeGenerator: true));
         Write(Path.Combine(web, "Program.cs"), $$"""
@@ -128,11 +128,10 @@ public static partial class ScaffoldGenerator
             [
                 "packages/kernel/ZFramework.Abstractions/ZFramework.Abstractions.csproj",
                 "packages/web/ZFramework.Web/ZFramework.Web.csproj",
-                "packages/zui/Zui.Components/Zui.Components.csproj"
+                "ui/Zui.Components/Zui.Components.csproj"
             ],
             includeGenerator: false,
-            pluginGrade: "LivePlugin",
-            includePluginGenerator: true));
+            pluginGrade: "LivePlugin"));
         string id = ToKebab(name);
         Write(Path.Combine(root, $"{name}Plugin.cs"), $$"""
             using ZFramework.Abstractions;
@@ -211,8 +210,7 @@ public static partial class ScaffoldGenerator
         string? frameworkRoot,
         IReadOnlyList<string> projectPaths,
         bool includeGenerator,
-        string? pluginGrade = null,
-        bool includePluginGenerator = false)
+        string? pluginGrade = null)
     {
         string references;
         if (frameworkRoot is null)
@@ -223,16 +221,11 @@ public static partial class ScaffoldGenerator
                 return $"    <PackageReference Include=\"{package}\" Version=\"0.1.0\" />";
             }));
             references += Environment.NewLine +
-                "    <PackageReference Include=\"ZFramework.Analyzers\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
+                "    <PackageReference Include=\"ZFramework.Tooling\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
             if (includeGenerator)
             {
                 references += Environment.NewLine +
                     "    <PackageReference Include=\"Zui.Generators\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
-            }
-            if (includePluginGenerator)
-            {
-                references += Environment.NewLine +
-                    "    <PackageReference Include=\"ZFramework.Generators\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
             }
         }
         else
@@ -243,15 +236,10 @@ public static partial class ScaffoldGenerator
             if (includeGenerator)
             {
                 references += Environment.NewLine +
-                    $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/Zui.Generators/Zui.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
-            }
-            if (includePluginGenerator)
-            {
-                references += Environment.NewLine +
-                    $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Generators/ZFramework.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
+                    $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "ui/Zui.Generators/Zui.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
             }
             references += Environment.NewLine +
-                $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Analyzers/ZFramework.Analyzers.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" PrivateAssets=\"all\" />";
+                $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Tooling/ZFramework.Tooling.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" PrivateAssets=\"all\" />";
         }
 
         string gradeProperty = pluginGrade is null

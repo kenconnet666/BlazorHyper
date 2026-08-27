@@ -7,8 +7,8 @@ $version = '2.33.0'
 $packageUrl = "https://registry.npmjs.org/mdn-data/-/mdn-data-$version.tgz"
 $expectedSha512 = 'w08CU5UMJbpIsoyl7Aw3zgV9jHK+SWPB2WlWsy7+IQeFwr52yJkPh6xK+u+1i+/7ctPk3xYnW+acso56uQ5caw=='
 $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$catalogRoot = Join-Path $repositoryRoot "packages/zui/Zui.Css.Metadata/catalog/mdn-$version"
-$generatedFile = Join-Path $repositoryRoot 'packages/zui/Zui.Css/Generated/CssProperties.g.cs'
+$catalogRoot = Join-Path $repositoryRoot "ui/Zui/Css/Metadata/catalog/mdn-$version"
+$generatedFile = Join-Path $repositoryRoot 'ui/Zui/Css/Generated/CssProperties.g.cs'
 
 $selectedEntries = [ordered]@{
     'package/LICENSE' = 'LICENSE.mdn-data.txt'

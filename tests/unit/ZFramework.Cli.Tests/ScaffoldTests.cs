@@ -40,7 +40,7 @@ public sealed class ScaffoldTests
             Path.Combine(plugin, "Orders.csproj"),
             TestContext.Current.CancellationToken);
         Assert.Contains("<BlazorHyperPluginGrade>LivePlugin</BlazorHyperPluginGrade>", pluginProject, StringComparison.Ordinal);
-        Assert.Contains("ZFramework.Analyzers", pluginProject, StringComparison.Ordinal);
+        Assert.Contains("ZFramework.Tooling", pluginProject, StringComparison.Ordinal);
 
         string packageSource = Path.Combine(plugin, "bin", "Release", "net11.0");
         string unsignedFirst = Path.Combine(temporary.Path, "orders-unsigned-1.zplugin");

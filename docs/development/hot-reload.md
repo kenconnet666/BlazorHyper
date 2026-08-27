@@ -33,15 +33,16 @@ Rider 2026.2 对 .NET 11 Preview 属于 basic support。当前 preview.7 Razor s
 `UseRazorSourceGenerator=true`。可用下面两条命令核对，不要把它全局关闭：
 
 ```powershell
-dotnet msbuild .\BlazorHyper.Client\BlazorHyper.Client.csproj `
+dotnet msbuild .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj `
   -nologo -getProperty:UseRazorSourceGenerator
 
-dotnet msbuild .\BlazorHyper.Client\BlazorHyper.Client.csproj `
+dotnet msbuild .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj `
   -nologo -p:DesignTimeBuild=true -getProperty:UseRazorSourceGenerator
 ```
 
 期望结果分别为 `true` 和 `false`。
 
 Development 的 `http` launch profile 只监听 HTTP，因此宿主不会在 Development 中启用
-`UseHttpsRedirection`；Production 仍启用 HSTS 与 HTTPS 重定向。需要本地 HTTPS 时直接运行
-`BlazorHyper: https` 配置，不应把 HTTP profile 重定向到一个未监听的 7227 端口。
+`UseHttpsRedirection`；Production 仍启用 HSTS 与 HTTPS 重定向。开发宿主只保留一个明确的
+`http` profile；需要本地 HTTPS 时由 Rider/Kestrel 显式传入 HTTPS URL 和开发证书，不应把
+HTTP profile 重定向到一个未监听的端口。

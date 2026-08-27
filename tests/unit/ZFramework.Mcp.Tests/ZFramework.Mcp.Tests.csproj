@@ -7,6 +7,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
-    <ProjectReference Include="..\..\..\packages\agent\ZFramework.Mcp\ZFramework.Mcp.csproj" />
+    <ProjectReference Include="..\..\..\packages\agent\ZFramework.DevTools\ZFramework.DevTools.csproj" />
   </ItemGroup>
 </Project>

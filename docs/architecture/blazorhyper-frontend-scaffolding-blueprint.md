@@ -558,44 +558,33 @@ BlazorHyper/
 │  │  └─ ZFramework.Security/
 │  │
 │  ├─ web/
-│  │  ├─ ZFramework.Web.Hosting/
-│  │  ├─ ZFramework.Web.PluginOutlet/
-│  │  ├─ ZFramework.Web.ApiGateway/
-│  │  ├─ ZFramework.Web.Assets/
+│  │  ├─ ZFramework.Web/
 │  │  └─ ZFramework.Web.DevServer/
 │  │
-│  ├─ zui/
-│  │  ├─ Zui.Core/
-│  │  ├─ Zui.Dom/
-│  │  ├─ Zui.Reactivity/
-│  │  ├─ Zui.Css.Metadata/
-│  │  ├─ Zui.Css/
-│  │  ├─ Zui.Css.Generators/
-│  │  ├─ Zui.Css.Blazor/
-│  │  ├─ Zui.Behaviors/
-│  │  ├─ Zui.Components/
-│  │  ├─ Zui.Browser/
-│  │  └─ Zui.Generators/
-│  │
 │  ├─ tooling/
-│  │  ├─ ZFramework.Generators/
-│  │  ├─ ZFramework.Analyzers/
-│  │  ├─ ZFramework.Cli/
-│  │  └─ ZFramework.PluginSdk/
+│  │  ├─ ZFramework.Tooling/         # analyzers + plugin generators
+│  │  └─ ZFramework.Cli/
 │  │
 │  ├─ agent/
 │  │  ├─ ZFramework.Observability/
-│  │  ├─ ZFramework.Inspectors/
-│  │  ├─ ZFramework.AgentActions/
-│  │  ├─ ZFramework.DevReflection/
-│  │  ├─ ZFramework.DevTools/
-│  │  └─ ZFramework.Mcp/
+│  │  └─ ZFramework.DevTools/        # MCP + development reflection
 │  │
 │  └─ providers/
 │     ├─ ZFramework.Postgres/
 │     ├─ ZFramework.Redis/
 │     ├─ ZFramework.Identity/
 │     └─ ZFramework.OpenTelemetry/
+│
+├─ ui/
+│  ├─ Zui/                          # 单一低层运行时程序集
+│  │  ├─ Reactivity/
+│  │  ├─ Dom/
+│  │  ├─ Css/
+│  │  ├─ Behaviors/
+│  │  ├─ Blazor/
+│  │  └─ wwwroot/                   # 框架内部浏览器桥
+│  ├─ Zui.Components/               # 可选 Z* 上层组件库
+│  └─ Zui.Generators/               # 独立 Roslyn 编译期程序集
 │
 ├─ plugins/
 │  ├─ auth/
@@ -2315,7 +2304,7 @@ asset rebuild
 - trimming metadata；
 - effective diagnostics catalog。
 
-实现基线（2026-08-28）：`ZFramework.Generators` 已从 assembly-level typed attributes
+实现基线（2026-08-28）：`ZFramework.Tooling` 中的 `ZFramework.Generators` 已从 assembly-level typed attributes
 生成 `ZFramework.Generated.PluginManifestCatalog`。定义、入口 `Type`、依赖、提供/需要的
 Capability 均为强类型或受约束值；生成物包含不依赖绝对路径的全源码 SHA-256 指纹，
 并在已知 package content hash 后才 materialize `PluginManifest`。Capability contract 若
@@ -2366,7 +2355,7 @@ ZAI4005 Reflection Type or object handle escaped its generation
 ZAI4006 Production profile references Dev Reflection capability
 ```
 
-实现基线（2026-08-28）：首批 `ZFramework.Analyzers` 已把 `ZUI1001`、`ZUI1002`、
+实现基线（2026-08-28）：`ZFramework.Tooling` 中的首批 `ZFramework.Analyzers` 已把 `ZUI1001`、`ZUI1002`、
 `ZRX1001`、`ZPL2001`、`ZPL2003` 落为 error 级 Roslyn 诊断。仓库通过
 `Directory.Build.props` 全局启用；`z plugin new` 会生成 `LivePlugin` 等级和
 `CompilerVisibleProperty`，并同时引用 analyzer。验收既覆盖内存 Compilation，也覆盖

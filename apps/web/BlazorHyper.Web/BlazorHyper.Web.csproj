@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../packages/web/ZFramework.Web/ZFramework.Web.csproj" />
+    <ProjectReference Include="../../../ui/Zui/Zui.csproj" />
+    <ProjectReference Include="../../../ui/Zui.Components/Zui.Components.csproj" />
+    <ProjectReference Include="../../../packages/agent/ZFramework.DevTools/ZFramework.DevTools.csproj" />
+    <ProjectReference Include="../../../ui/Zui.Generators/Zui.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

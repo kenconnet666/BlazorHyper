@@ -20,8 +20,8 @@
     <CompilerVisibleProperty Include="BlazorHyperPluginGrade" />
     <CompilerVisibleProperty Include="BlazorHyperSharedZuiLibrary" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'ZFramework.Analyzers' and '$(MSBuildProjectName)' != 'ZFramework.Analyzers.Tests'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)packages\tooling\ZFramework.Analyzers\ZFramework.Analyzers.csproj"
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'ZFramework.Tooling' and '$(MSBuildProjectName)' != 'ZFramework.Analyzers.Tests' and '$(MSBuildProjectName)' != 'ZFramework.Generators.Tests'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)packages\tooling\ZFramework.Tooling\ZFramework.Tooling.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
                       PrivateAssets="all" />

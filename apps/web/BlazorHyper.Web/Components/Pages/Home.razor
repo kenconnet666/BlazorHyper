@@ -1,0 +1,10 @@
+@page "/"
+
+<PageTitle>BlazorHyper</PageTitle>
+<ZuiView State="_state" Compose="Compose" />
+
+@code {
+    private readonly HomeState _state = new();
+
+    private void Compose(Ui ui) => HomeView.Compose(ui, _state);
+}

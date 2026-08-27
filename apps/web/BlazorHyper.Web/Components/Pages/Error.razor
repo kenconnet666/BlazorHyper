@@ -1,0 +1,18 @@
+@page "/error"
+
+<PageTitle>服务异常</PageTitle>
+<ZuiView Compose="Compose" />
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    [PersistentState] public string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId ??= Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+
+    private void Compose(Ui ui) => StatusView.Compose(
+        ui,
+        "服务异常",
+        "处理请求时发生错误。详细信息已记录，可通过开发控制面继续诊断。",
+        RequestId);
+}

@@ -7,9 +7,9 @@ $version = '8.0.13'
 $packageUrl = "https://registry.npmjs.org/@mdn/browser-compat-data/-/browser-compat-data-$version.tgz"
 $expectedSha512 = 'jR1x+1UHDwYUBr2JLOuLucZGyAF7XphpxFbWQoUSwKgHt2zlMidfRSJ/0C3yC7vRBxMOjJF2edptu8kz0BGWrw=='
 $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$catalogRoot = Join-Path $repositoryRoot "packages/zui/Zui.Dom/catalog/bcd-$version"
-$domGeneratedFile = Join-Path $repositoryRoot 'packages/zui/Zui.Dom/Generated/DomCatalog.g.cs'
-$uiGeneratedFile = Join-Path $repositoryRoot 'packages/zui/Zui.Blazor/Generated/UiElements.g.cs'
+$catalogRoot = Join-Path $repositoryRoot "ui/Zui/Dom/catalog/bcd-$version"
+$domGeneratedFile = Join-Path $repositoryRoot 'ui/Zui/Dom/Generated/DomCatalog.g.cs'
+$uiGeneratedFile = Join-Path $repositoryRoot 'ui/Zui/Blazor/Generated/UiElements.g.cs'
 
 [System.IO.Directory]::CreateDirectory($catalogRoot) | Out-Null
 [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($domGeneratedFile)) | Out-Null

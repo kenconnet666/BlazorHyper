@@ -2,7 +2,7 @@
 
 > 状态：Approved for implementation  
 > 版本：0.1  
-> 适用范围：`ZFramework.Observability`、`ZFramework.Inspectors`、`ZFramework.AgentActions`、`ZFramework.DevReflection`、`ZFramework.DevTools`、`ZFramework.Mcp`
+> 适用范围：`ZFramework.Observability`，以及 `ZFramework.DevTools` 程序集中的 `ZFramework.DevReflection`、`ZFramework.Mcp` 命名空间
 
 ## 1. 统一控制面
 

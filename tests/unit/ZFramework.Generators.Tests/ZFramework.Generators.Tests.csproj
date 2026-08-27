@@ -4,6 +4,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\..\packages\kernel\ZFramework.Abstractions\ZFramework.Abstractions.csproj" />
-    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Generators\ZFramework.Generators.csproj" />
+    <ProjectReference Include="..\..\..\packages\tooling\ZFramework.Tooling\ZFramework.Tooling.csproj" />
   </ItemGroup>
 </Project>
