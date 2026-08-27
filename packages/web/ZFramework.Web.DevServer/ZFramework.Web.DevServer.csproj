@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
     <Description>Build, watch, classify, and atomically reload BlazorHyper development plugins.</Description>
     <PackageId>ZFramework.Web.DevServer</PackageId>

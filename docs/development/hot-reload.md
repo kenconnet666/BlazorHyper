@@ -69,3 +69,18 @@ Approval 项目。Hosted watcher 会在 Kestrel 接受流量前把三个项目�
 Host 停止时先停止 watcher，再由 DI dispose `PluginGenerationManager`；不能使用带 shutdown
 cancellation token 的空 profile swap，否则正在关闭的 circuit subscriber 会把正常退出误判为
 rollback。
+
+## Host restart checkpoint
+
+Development 使用微软支持的手动启动形式：Blazor SDK script 设置 `autostart=false`，随后加载
+`ZFramework.Web.DevServer` 的外部 bootstrap module。自定义 circuit reconnection handler
+在连接中断时保存当前 location、scroll 和有 ID 的 focus target，进行 bounded
+`Blazor.reconnect()`；服务器恢复但拒绝旧 circuit 时执行完整 `location.reload()`，再从
+sessionStorage 恢复并删除 checkpoint。
+
+Production 不加载此模块，也不改变 SDK 默认 Blazor startup。Checkpoint 只包含开发体验
+所需的非敏感 UI 位置；业务状态仍通过普通响应对象、Plugin HotState 或显式 Resource 恢复，
+不会偷偷序列化整个对象图。
+
+参考微软官方的 [Blazor startup](https://learn.microsoft.com/aspnet/core/blazor/fundamentals/startup?view=aspnetcore-11.0)
+与 [Blazor SignalR reconnection guidance](https://learn.microsoft.com/aspnet/core/blazor/fundamentals/signalr?view=aspnetcore-11.0)。
