@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BlazorHyper.Client/BlazorHyper.Client.csproj" />
+  <Project Path="BlazorHyper/BlazorHyper.csproj" />
+</Solution>
