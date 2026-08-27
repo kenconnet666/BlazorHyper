@@ -487,23 +487,23 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         PluginRuntimeSnapshot snapshot,
         CancellationToken cancellationToken)
     {
-        List<Exception>? failures = null;
-        foreach (Func<PluginRuntimeSnapshot, CancellationToken, ValueTask> subscriber in
-                 _subscribers.Values.ToArray())
+        Task[] notifications = _subscribers.Values
+            .ToArray()
+            .Select(subscriber => subscriber(snapshot, cancellationToken).AsTask())
+            .ToArray();
+        if (notifications.Length == 0) return;
+        try
         {
-            try
-            {
-                await subscriber(snapshot, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
-                failures ??= [];
-                failures.Add(exception);
-            }
+            await Task.WhenAll(notifications).ConfigureAwait(false);
         }
-
-        if (failures is not null)
+        catch
         {
+            Exception[] failures = notifications
+                .Where(static task => task.IsFaulted)
+                .SelectMany(static task => task.Exception!.InnerExceptions)
+                .Concat(notifications.Where(static task => task.IsCanceled)
+                    .Select(static _ => new TaskCanceledException("Plugin snapshot subscriber was canceled.")))
+                .ToArray();
             throw new AggregateException("Plugin snapshot subscriber failed.", failures);
         }
     }

@@ -1,0 +1,39 @@
+[CmdletBinding()]
+param(
+    [switch]$Security
+)
+
+$ErrorActionPreference = 'Stop'
+$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$solutionPath = Join-Path $repositoryRoot 'BlazorHyper.slnx'
+
+Push-Location $repositoryRoot
+try {
+    dotnet restore $solutionPath
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet restore failed.' }
+
+    dotnet build $solutionPath -c Release --no-restore
+    if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
+
+    dotnet test --solution $solutionPath -c Release --no-build --no-progress
+    if ($LASTEXITCODE -ne 0) { throw 'Test suite failed.' }
+
+    node --check .\packages\zui\Zui.Blazor\wwwroot\zui-css.js
+    if ($LASTEXITCODE -ne 0) { throw 'zui-css.js syntax check failed.' }
+    node --check .\packages\zui\Zui.Blazor\wwwroot\zui-behaviors.js
+    if ($LASTEXITCODE -ne 0) { throw 'zui-behaviors.js syntax check failed.' }
+
+    if ($Security) {
+        dotnet list $solutionPath package --vulnerable --include-transitive
+        if ($LASTEXITCODE -ne 0) { throw 'NuGet vulnerability audit failed.' }
+        gitleaks git --redact --no-banner .
+        if ($LASTEXITCODE -ne 0) { throw 'Gitleaks found a secret or failed.' }
+        trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 `
+            --skip-dirs '**/bin' --skip-dirs '**/obj' --skip-dirs '.git' `
+            --skip-dirs 'TestResults' --no-progress --skip-version-check .
+        if ($LASTEXITCODE -ne 0) { throw 'Trivy found a high/critical issue or failed.' }
+    }
+}
+finally {
+    Pop-Location
+}

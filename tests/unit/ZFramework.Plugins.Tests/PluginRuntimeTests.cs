@@ -369,6 +369,63 @@ public sealed class PluginRuntimeTests
         Assert.Equal(PluginFiberState.Active, manager.Current.Fibers[v1.EntryId].State);
     }
 
+    [Fact]
+    public async Task Ten_circuit_subscribers_acknowledge_in_parallel_and_release_old_UI_leases()
+    {
+        await using var manager = new PluginGenerationManager(HostApi);
+        PluginProfileEntry v1 = Entry("circuits", version: "1.0.0");
+        PluginApplyResult active = await manager.ApplyAsync(
+            [v1],
+            [Source(v1, static () => new TracePlugin("v1", []))],
+            cancellationToken: TestContext.Current.CancellationToken);
+        PluginFiber oldFiber = active.Snapshot.Fibers[v1.EntryId];
+        PluginGenerationLease[] oldLeases = Enumerable.Range(0, 10)
+            .Select(index => oldFiber.Leases.Acquire(
+                PluginLeaseKind.UiSession,
+                $"circuit-{index}"))
+            .ToArray();
+        var allArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subscriptions = new List<IDisposable>();
+        var nextLeases = new PluginGenerationLease?[10];
+        int arrived = 0;
+        try
+        {
+            for (int index = 0; index < 10; index++)
+            {
+                int circuit = index;
+                subscriptions.Add(manager.Subscribe(async (snapshot, cancellationToken) =>
+                {
+                    if (Interlocked.Increment(ref arrived) == 10) allArrived.TrySetResult();
+                    await allArrived.Task.WaitAsync(cancellationToken);
+                    oldLeases[circuit].Dispose();
+                    nextLeases[circuit] = snapshot.Fibers[v1.EntryId].Leases.Acquire(
+                        PluginLeaseKind.UiSession,
+                        $"circuit-{circuit}");
+                }));
+            }
+
+            PluginProfileEntry v2 = Entry("circuits", version: "2.0.0");
+            PluginApplyResult swapped = await manager.ApplyAsync(
+                [v2],
+                [Source(v2, static () => new TracePlugin("v2", []))],
+                new PluginApplyOptions(
+                    Development: true,
+                    DrainTimeout: TimeSpan.FromSeconds(5),
+                    ProbationPeriod: TimeSpan.Zero),
+                TestContext.Current.CancellationToken);
+
+            Assert.Empty(swapped.RetirementFailures);
+            Assert.Empty(oldFiber.Leases.Snapshot().Active);
+            Assert.Equal(10, swapped.Snapshot.Fibers[v2.EntryId].Leases.Snapshot().Active.Count);
+        }
+        finally
+        {
+            foreach (PluginGenerationLease? lease in nextLeases) lease?.Dispose();
+            foreach (PluginGenerationLease lease in oldLeases) lease.Dispose();
+            foreach (IDisposable subscription in subscriptions) subscription.Dispose();
+        }
+    }
+
     private static PluginCandidateSource Source(
         PluginProfileEntry entry,
         Func<IPlugin> factory) =>

@@ -30,7 +30,10 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        _subscription = Generations.Subscribe(OnSnapshotChangedAsync);
+        if (RendererInfo.IsInteractive)
+        {
+            _subscription = Generations.Subscribe(OnSnapshotChangedAsync);
+        }
         _authentication = Services.GetService<AuthenticationStateProvider>();
         if (_authentication is not null)
         {
