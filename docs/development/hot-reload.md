@@ -5,7 +5,7 @@
 | 变化 | 处理 | 状态 |
 |---|---|---|
 | 普通响应属性 | reactive transaction | 完全保留 |
-| `() => state.Value` CSS 绑定 | browser CSS variable batch | 完全保留且不 Compose 页面 |
+| `() => state.Width` 等普通属性 CSS 绑定 | browser CSS variable batch | 完全保留且不 Compose 页面 |
 | Host 方法体、普通 Compose、CSS factory | .NET Metadata Update | Page/服务实例保留 |
 | LivePlugin `.cs/.razor/.css/.json/.js` | build + immutable stage + generation swap | 显式 HotState |
 | plugin manifest/profile | composition reload | stable Entry ID 迁移 |
@@ -16,3 +16,32 @@ LivePlugin 构建失败、package/hash/签名失败、Configure/Restore/Start/Pr
 last-known-good。Snapshot subscriber（包括 `PluginOutlet`）必须确认新页面已渲染；任一迁移
 失败会恢复旧 snapshot。旧 generation 只在 UI/API/job/stream/JS/resource lease 全部归零后
 卸载，并可启用 bounded ALC WeakReference audit。
+
+## Rider 与 .NET 11 Preview
+
+Rider 2026.2 对 .NET 11 Preview 属于 basic support。当前 preview.7 Razor source generator
+会调用 Rider 设计时 Roslyn 尚未提供的 `Conversion.IsUnion`，造成两条仅 IDE 可见的
+`MissingMethodException`，但 `dotnet build` 本身能够成功。
+
+仓库在 `Directory.Build.props` 中只对 `DesignTimeBuild=true` 设置：
+
+```xml
+<UseRazorSourceGenerator Condition="'$(DesignTimeBuild)' == 'true'">false</UseRazorSourceGenerator>
+```
+
+因此 Rider 设计时分析使用 Razor SDK 的兼容双阶段路径；真实 build/watch/publish 仍保持
+`UseRazorSourceGenerator=true`。可用下面两条命令核对，不要把它全局关闭：
+
+```powershell
+dotnet msbuild .\BlazorHyper.Client\BlazorHyper.Client.csproj `
+  -nologo -getProperty:UseRazorSourceGenerator
+
+dotnet msbuild .\BlazorHyper.Client\BlazorHyper.Client.csproj `
+  -nologo -p:DesignTimeBuild=true -getProperty:UseRazorSourceGenerator
+```
+
+期望结果分别为 `true` 和 `false`。
+
+Development 的 `http` launch profile 只监听 HTTP，因此宿主不会在 Development 中启用
+`UseHttpsRedirection`；Production 仍启用 HSTS 与 HTTPS 重定向。需要本地 HTTPS 时直接运行
+`BlazorHyper: https` 配置，不应把 HTTP profile 重定向到一个未监听的 7227 端口。

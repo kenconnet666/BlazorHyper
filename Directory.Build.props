@@ -10,6 +10,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NETSDK1057</WarningsNotAsErrors>
     <VersionPrefix>0.1.0</VersionPrefix>
+    <!-- Rider 2026.2 only has basic .NET 11 preview support and its design-time
+         Roslyn currently cannot load preview.7's RazorSourceGenerator (get_IsUnion).
+         Keep the SDK source generator for every real build/watch/publish, but let
+         IDE-only design-time builds use the Razor SDK's compatible two-phase path. -->
+    <UseRazorSourceGenerator Condition="'$(DesignTimeBuild)' == 'true'">false</UseRazorSourceGenerator>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="BlazorHyperPluginGrade" />
