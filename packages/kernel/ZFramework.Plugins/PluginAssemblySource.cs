@@ -21,13 +21,14 @@ public static class PluginAssemblySource
 
         return new PluginCandidateSource(
             entryId,
-            (_, cancellationToken) => LoadAsync(fullPath, entryType, shared, cancellationToken));
+            (owner, cancellationToken) => LoadAsync(fullPath, entryType, shared, owner, cancellationToken));
     }
 
     private static ValueTask<PluginInstance> LoadAsync(
         string assemblyPath,
         string entryType,
         IReadOnlyCollection<string> sharedAssemblies,
+        PluginOwner owner,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -36,7 +37,7 @@ public static class PluginAssemblySource
             throw new FileNotFoundException("Plugin entry assembly was not found.", assemblyPath);
         }
 
-        var loadContext = new CollectiblePluginLoadContext(assemblyPath, sharedAssemblies);
+        var loadContext = new CollectiblePluginLoadContext(assemblyPath, sharedAssemblies, owner);
         var weakReference = new WeakReference(loadContext, trackResurrection: false);
         try
         {
@@ -75,8 +76,9 @@ internal sealed class CollectiblePluginLoadContext : AssemblyLoadContext
 
     public CollectiblePluginLoadContext(
         string mainAssemblyPath,
-        IEnumerable<string> sharedAssemblies)
-        : base($"BlazorHyper.Plugin:{Path.GetFileNameWithoutExtension(mainAssemblyPath)}:{Guid.NewGuid():n}",
+        IEnumerable<string> sharedAssemblies,
+        PluginOwner owner)
+        : base($"BlazorHyper.Plugin:{owner.EntryId.Value}:{owner.Generation.Value}:{owner.FiberId}",
             isCollectible: true)
     {
         _resolver = new AssemblyDependencyResolver(mainAssemblyPath);

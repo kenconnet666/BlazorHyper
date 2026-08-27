@@ -8,6 +8,7 @@
         <ProjectReference Include="..\BlazorHyper.Client\BlazorHyper.Client.csproj" />
         <ProjectReference Include="..\packages\web\ZFramework.Web\ZFramework.Web.csproj" />
         <ProjectReference Include="..\packages\zui\Zui.Blazor\Zui.Blazor.csproj" />
+        <ProjectReference Include="..\packages\agent\ZFramework.Mcp\ZFramework.Mcp.csproj" />
     </ItemGroup>
 
 </Project>

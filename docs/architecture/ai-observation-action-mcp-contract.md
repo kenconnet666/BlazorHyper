@@ -95,6 +95,8 @@ MCP 只是 adapter：
 
 Development 支持 stdio 与 loopback HTTP。Production 默认不启动；可选只读诊断 profile。远程 HTTP 必须 TLS、独立 audience/scopes、per-request identity，禁止 token passthrough。
 
+当前 transport adapter 使用官方 `ModelContextProtocol` / `ModelContextProtocol.AspNetCore` 2.2.0。SDK initialize 当前支持到协议 `2025-11-25`；`2026-07-28` 不能在握手中虚报为已支持，待官方 SDK 提供后通过兼容测试升级。
+
 MCP resource URI 和 tool name 是版本化稳定合同；内部 C# 类型名不是 wire identity。
 
 ## 7. Browser Diagnostic Bridge
