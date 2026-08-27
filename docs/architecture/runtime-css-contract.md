@@ -118,6 +118,8 @@ zui.reset -> zui.tokens -> zui.base -> zui.components
 
 ZUI 不得依赖任意 `!important`。例外必须经过 policy、记录来源并能在 inspector 解释。复合组件通过稳定 logical part ID 暴露 CSS、attribute、behavior 和 event override；part ID 稳定不等于内部 DOM tag 永久冻结。
 
+基础 `Zui.Components` 组件只调用公开 `Ui`/DOM/Attribute/Css/Event API，公共入口和相关 builder/type 统一 `Z` 前缀。组件验收通过反射阻止无前缀别名，并通过 SSR 混合树同时渲染 native element、ZCard、表单、Dialog、Toast、Icon 和 keyed ZTable。
+
 ## 9. Metadata Catalog
 
 catalog 是版本化、可复现的仓库资产，包含 property、value、unit、syntax、browser compatibility 和文档来源。生成流程必须：

@@ -11,6 +11,7 @@
     <Project Path="packages/web/ZFramework.Web/ZFramework.Web.csproj" />
     <Project Path="packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
     <Project Path="packages/zui/Zui.Blazor/Zui.Blazor.csproj" />
+    <Project Path="packages/zui/Zui.Components/Zui.Components.csproj" />
     <Project Path="packages/zui/Zui.Css.Metadata/Zui.Css.Metadata.csproj" />
     <Project Path="packages/zui/Zui.Css/Zui.Css.csproj" />
     <Project Path="packages/zui/Zui.Dom/Zui.Dom.csproj" />
@@ -27,6 +28,7 @@
     <Project Path="tests/unit/ZFramework.Web.Tests/ZFramework.Web.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Web.DevServer.Tests/ZFramework.Web.DevServer.Tests.csproj" />
     <Project Path="tests/unit/Zui.Blazor.Tests/Zui.Blazor.Tests.csproj" />
+    <Project Path="tests/unit/Zui.Components.Tests/Zui.Components.Tests.csproj" />
     <Project Path="tests/unit/Zui.Css.Tests/Zui.Css.Tests.csproj" />
     <Project Path="tests/unit/Zui.Reactivity.Tests/Zui.Reactivity.Tests.csproj" />
   </Folder>

@@ -4020,7 +4020,7 @@ public partial class Ui
             element.TEXT(text, line);
         }, key, new UiCallsite(file, line, member));
 
-    public void TEXT(
+    public void SVG_TEXT(
         Action<ElementBuilder>? compose = null,
         UiKey? key = null,
         [CallerFilePath] string file = "",
@@ -4028,7 +4028,7 @@ public partial class Ui
         [CallerMemberName] string member = "") =>
         Element(SvgTags.Text, compose, key, new UiCallsite(file, line, member));
 
-    public void TEXT(
+    public void SVG_TEXT(
         string? text,
         Action<ElementBuilder>? configure = null,
         UiKey? key = null,

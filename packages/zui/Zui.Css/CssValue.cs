@@ -113,6 +113,7 @@ public readonly record struct CssKeyword
     public static CssKeyword Block { get; } = Known("block");
     public static CssKeyword Inline { get; } = Known("inline");
     public static CssKeyword InlineBlock { get; } = Known("inline-block");
+    public static CssKeyword InlineFlex { get; } = Known("inline-flex");
     public static CssKeyword Relative { get; } = Known("relative");
     public static CssKeyword Absolute { get; } = Known("absolute");
     public static CssKeyword Fixed { get; } = Known("fixed");
