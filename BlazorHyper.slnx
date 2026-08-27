@@ -1,4 +1,11 @@
 <Solution>
   <Project Path="BlazorHyper.Client/BlazorHyper.Client.csproj" />
   <Project Path="BlazorHyper/BlazorHyper.csproj" />
+  <Folder Name="/packages/">
+    <Project Path="packages/tooling/Zui.Generators/Zui.Generators.csproj" />
+    <Project Path="packages/zui/Zui.Reactivity/Zui.Reactivity.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/unit/Zui.Reactivity.Tests/Zui.Reactivity.Tests.csproj" />
+  </Folder>
 </Solution>

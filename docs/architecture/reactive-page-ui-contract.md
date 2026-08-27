@@ -123,7 +123,7 @@ public interface IReactiveScheduler
 5. 触发一次 Blazor render batch；
 6. render acknowledgement 后运行 post-render Effects。
 
-嵌套 transaction 只由最外层 flush。异常回滚尚未提交的 staged writes；已经执行的外部副作用不由 reactive transaction 自动补偿。
+嵌套 transaction 只由最外层 flush。属性赋值保持普通 C# 的立即生效语义；transaction 只批处理失效通知，不伪装成数据库事务。回调抛异常时仍在退出最外层 scope 后 flush 已发生的写入，再把原异常交还调用者。
 
 ## 6. Computed 与 Effect
 
