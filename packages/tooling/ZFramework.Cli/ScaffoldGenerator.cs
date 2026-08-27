@@ -81,17 +81,8 @@ public static partial class ScaffoldGenerator
                 <NotFound><p>Not found.</p></NotFound>
             </Router>
             """);
-        Write(Path.Combine(web, "Components", "Pages", "Home.razor"), """
-            @page "/"
-            @using Zui.Blazor
-            <PageTitle>Home</PageTitle>
-            <ZuiView State="_state" Compose="Compose" />
-            @code {
-                private readonly HomeState _state = new();
-                private void Compose(Ui ui) => HomeView.Compose(ui, _state);
-            }
-            """);
-        Write(Path.Combine(web, "Components", "Pages", "HomeView.cs"), $$"""
+        Write(Path.Combine(web, "Components", "Pages", "HomePage.cs"), $$"""
+            using ZFramework.Web;
             using Zui.Blazor;
             using Zui.Components;
             using Zui.Reactivity;
@@ -104,9 +95,12 @@ public static partial class ScaffoldGenerator
                 [ReactiveProperty] private int _count;
             }
 
-            public static class HomeView
+            [ZRoute("/", Title = "{{name}}")]
+            public sealed class HomePage : IZRoutePage<HomeState>
             {
-                public static void Compose(Ui ui, HomeState state) =>
+                public HomeState CreateState(ZRoutePageContext context) => new();
+
+                public void Compose(Ui ui, HomeState state) =>
                     ui.ZThemeProvider(ZTheme.Dark, page => page.ZCard(card =>
                     {
                         card.Header(header => header.ZHeading("{{name}}", 1));

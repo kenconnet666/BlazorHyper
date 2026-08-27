@@ -31,11 +31,14 @@ public sealed class ScaffoldTests
 
         Assert.Equal(0, await BuildAsync(Path.Combine(app, "AcmeApp.slnx")));
         Assert.Equal(0, await BuildAsync(Path.Combine(plugin, "Orders.csproj")));
-        string homeView = await File.ReadAllTextAsync(
-            Path.Combine(app, "apps", "web", "Components", "Pages", "HomeView.cs"),
+        string homePage = await File.ReadAllTextAsync(
+            Path.Combine(app, "apps", "web", "Components", "Pages", "HomePage.cs"),
             TestContext.Current.CancellationToken);
-        Assert.Contains("state.Count", homeView, StringComparison.Ordinal);
-        Assert.DoesNotContain(".Value", homeView, StringComparison.Ordinal);
+        Assert.Contains("[ZRoute(\"/\"", homePage, StringComparison.Ordinal);
+        Assert.Contains("IZRoutePage<HomeState>", homePage, StringComparison.Ordinal);
+        Assert.Contains("state.Count", homePage, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Value", homePage, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(app, "apps", "web", "Components", "Pages", "Home.razor")));
         string pluginProject = await File.ReadAllTextAsync(
             Path.Combine(plugin, "Orders.csproj"),
             TestContext.Current.CancellationToken);

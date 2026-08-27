@@ -101,7 +101,7 @@ PluginGenerationManager.ApplyAsync 流程。
 | Components/App.razor | HTML document、HeadOutlet、Routes、Blazor SDK script | 保留为框架内部宿主壳 |
 | Components/Routes.razor | Router、RouteView、FocusOnNavigate | 保留或收敛为极薄框架壳 |
 | Components/_Imports.razor | Razor 编译作用域 import | 保留；它不是业务 UI |
-| Components/Pages/Home.razor | HomeView 的 routable adapter | 用生成式 C# route adapter 替代 |
+| Components/Pages/Home.razor | HomeView 的 routable adapter | 已由生成式 C# route adapter 替代 |
 | Components/Pages/Error.razor | Host 错误页 adapter | 下沉为 ZFramework.Web 内建 Host 页面 |
 | Components/Pages/NotFound.razor | Host 404 adapter | 下沉为 ZFramework.Web 内建 Host 页面 |
 
@@ -140,14 +140,16 @@ ZPage<TState> 是普通框架页面定义，不继承 ComponentBase。Zui.Genera
 ~~~text
 HomePage                     用户普通 C# 页面
         ↓ source generator
-HomePageRouteAdapter         internal ComponentBase + RouteAttribute
+HomePageRouteAdapter         public hidden ComponentBase + RouteAttribute
         ↓
 ZuiView                      稳定 renderer
         ↓
 HomePage.Compose(Ui, state)
 ~~~
 
-生成 adapter 只做：
+Blazor 通过 exported types 发现路由组件，因此生成 adapter 在 CLR 层必须是 public；它使用
+EditorBrowsable(Never) 从 IntelliSense 隐藏，且不属于手写或承诺兼容的公共 API。生成
+adapter 只做：
 
 - RouteAttribute；
 - 页面 state 创建和销毁；

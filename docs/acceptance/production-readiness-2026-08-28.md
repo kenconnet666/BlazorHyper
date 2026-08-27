@@ -55,7 +55,7 @@ Chrome extension control exercised the published UI, not a synthetic DOM:
 - `ZDialog` entered the browser Top Layer (`:modal == true`) without DOM reparenting;
 - focus trap retained focus on the only dialog action;
 - button and Escape both removed the dialog with no orphan and no Blazor error UI;
-- `dotnet watch` changed a pure-C# `HomeView.Compose` method body twice. Chrome displayed the marker
+- `dotnet watch` changed a pure-C# `HomePage.Compose` method body twice. Chrome displayed the marker
   and its restoration without a page reload, while ordinary `HomeState.Count` stayed at `3`.
 
 The initial physical `appendChild` portal experiment failed real event/unmount behavior and was

@@ -1,3 +1,4 @@
+using ZFramework.Web;
 using Zui.Blazor;
 using Zui.Components;
 using Zui.Css;
@@ -14,9 +15,12 @@ public sealed partial class HomeState : ReactiveObject
     [ReactiveProperty] private bool _dialogOpen;
 }
 
-public static class HomeView
+[ZRoute("/", Title = "BlazorHyper")]
+public sealed class HomePage : IZRoutePage<HomeState>
 {
-    public static void Compose(Ui ui, HomeState state) => AppShell.Compose(ui, canvas =>
+    public HomeState CreateState(ZRoutePageContext context) => new();
+
+    public void Compose(Ui ui, HomeState state) => AppShell.Compose(ui, canvas =>
     {
         canvas.ZCard(card =>
         {
