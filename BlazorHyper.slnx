@@ -2,6 +2,8 @@
   <Project Path="BlazorHyper.Client/BlazorHyper.Client.csproj" />
   <Project Path="BlazorHyper/BlazorHyper.csproj" />
   <Folder Name="/packages/">
+    <Project Path="packages/kernel/ZFramework.Abstractions/ZFramework.Abstractions.csproj" />
+    <Project Path="packages/kernel/ZFramework.Plugins/ZFramework.Plugins.csproj" />
     <Project Path="packages/tooling/Zui.Generators/Zui.Generators.csproj" />
     <Project Path="packages/zui/Zui.Blazor/Zui.Blazor.csproj" />
     <Project Path="packages/zui/Zui.Css.Metadata/Zui.Css.Metadata.csproj" />
@@ -10,6 +12,7 @@
     <Project Path="packages/zui/Zui.Reactivity/Zui.Reactivity.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/unit/ZFramework.Plugins.Tests/ZFramework.Plugins.Tests.csproj" />
     <Project Path="tests/unit/Zui.Blazor.Tests/Zui.Blazor.Tests.csproj" />
     <Project Path="tests/unit/Zui.Css.Tests/Zui.Css.Tests.csproj" />
     <Project Path="tests/unit/Zui.Reactivity.Tests/Zui.Reactivity.Tests.csproj" />
