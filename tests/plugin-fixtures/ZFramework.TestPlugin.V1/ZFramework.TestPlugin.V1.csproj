@@ -3,6 +3,7 @@
     <AssemblyName>ZFramework.TestPlugin</AssemblyName>
     <RootNamespace>ZFramework.TestPlugin</RootNamespace>
     <IsPackable>false</IsPackable>
+    <BlazorHyperPluginGrade>LivePlugin</BlazorHyperPluginGrade>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ZFramework.TestPlugin.Contracts\ZFramework.TestPlugin.Contracts.csproj" />

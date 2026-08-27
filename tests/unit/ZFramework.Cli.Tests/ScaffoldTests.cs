@@ -33,6 +33,20 @@ public sealed class ScaffoldTests
             TestContext.Current.CancellationToken);
         Assert.Contains("state.Count", homeView, StringComparison.Ordinal);
         Assert.DoesNotContain(".Value", homeView, StringComparison.Ordinal);
+        string pluginProject = await File.ReadAllTextAsync(
+            Path.Combine(plugin, "Orders.csproj"),
+            TestContext.Current.CancellationToken);
+        Assert.Contains("<BlazorHyperPluginGrade>LivePlugin</BlazorHyperPluginGrade>", pluginProject, StringComparison.Ordinal);
+        Assert.Contains("ZFramework.Analyzers", pluginProject, StringComparison.Ordinal);
+
+        string invalid = Path.Combine(plugin, "InvalidStatic.cs");
+        await File.WriteAllTextAsync(
+            invalid,
+            "namespace Orders; public static class InvalidStatic { public static int Count; }",
+            TestContext.Current.CancellationToken);
+        BuildResult rejected = await RunBuildAsync(Path.Combine(plugin, "Orders.csproj"));
+        Assert.NotEqual(0, rejected.ExitCode);
+        Assert.Contains("ZPL2001", rejected.Log, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -61,6 +75,13 @@ public sealed class ScaffoldTests
 
     private static async Task<int> BuildAsync(string project)
     {
+        BuildResult result = await RunBuildAsync(project);
+        Assert.True(result.ExitCode == 0, result.Log);
+        return result.ExitCode;
+    }
+
+    private static async Task<BuildResult> RunBuildAsync(string project)
+    {
         var start = new ProcessStartInfo
         {
             FileName = "dotnet",
@@ -77,9 +98,10 @@ public sealed class ScaffoldTests
         Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         string log = await stdout + await stderr;
-        Assert.True(process.ExitCode == 0, log);
-        return process.ExitCode;
+        return new BuildResult(process.ExitCode, log);
     }
+
+    private sealed record BuildResult(int ExitCode, string Log);
 
     private static string FindRepositoryRoot()
     {

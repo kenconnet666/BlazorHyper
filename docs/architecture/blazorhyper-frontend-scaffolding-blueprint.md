@@ -2352,6 +2352,14 @@ ZAI4005 Reflection Type or object handle escaped its generation
 ZAI4006 Production profile references Dev Reflection capability
 ```
 
+实现基线（2026-08-28）：首批 `ZFramework.Analyzers` 已把 `ZUI1001`、`ZUI1002`、
+`ZRX1001`、`ZPL2001`、`ZPL2003` 落为 error 级 Roslyn 诊断。仓库通过
+`Directory.Build.props` 全局启用；`z plugin new` 会生成 `LivePlugin` 等级和
+`CompilerVisibleProperty`，并同时引用 analyzer。验收既覆盖内存 Compilation，也覆盖
+真实 CLI 生成项目：普通插件可构建，加入 mutable static 后 MSBuild 必须以
+`ZPL2001` 失败。Analyzer 与 reactive generator NuGet 包均把 DLL 放在
+`analyzers/dotnet/cs`，而不是生成无内容包。
+
 ## 17. 安全与信任边界
 
 ### 17.1 插件信任

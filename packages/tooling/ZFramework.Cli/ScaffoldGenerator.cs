@@ -130,7 +130,8 @@ public static partial class ScaffoldGenerator
                 "packages/web/ZFramework.Web/ZFramework.Web.csproj",
                 "packages/zui/Zui.Components/Zui.Components.csproj"
             ],
-            includeGenerator: false));
+            includeGenerator: false,
+            pluginGrade: "LivePlugin"));
         string id = ToKebab(name);
         Write(Path.Combine(root, $"{name}Plugin.cs"), $$"""
             using ZFramework.Abstractions;
@@ -201,7 +202,8 @@ public static partial class ScaffoldGenerator
         string sdk,
         string? frameworkRoot,
         IReadOnlyList<string> projectPaths,
-        bool includeGenerator)
+        bool includeGenerator,
+        string? pluginGrade = null)
     {
         string references;
         if (frameworkRoot is null)
@@ -211,6 +213,13 @@ public static partial class ScaffoldGenerator
                 string package = Path.GetFileNameWithoutExtension(path);
                 return $"    <PackageReference Include=\"{package}\" Version=\"0.1.0\" />";
             }));
+            references += Environment.NewLine +
+                "    <PackageReference Include=\"ZFramework.Analyzers\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
+            if (includeGenerator)
+            {
+                references += Environment.NewLine +
+                    "    <PackageReference Include=\"Zui.Generators\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
+            }
         }
         else
         {
@@ -222,7 +231,20 @@ public static partial class ScaffoldGenerator
                 references += Environment.NewLine +
                     $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/Zui.Generators/Zui.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
             }
+            references += Environment.NewLine +
+                $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Analyzers/ZFramework.Analyzers.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" PrivateAssets=\"all\" />";
         }
+
+        string gradeProperty = pluginGrade is null
+            ? string.Empty
+            : $"    <BlazorHyperPluginGrade>{SecurityElement.Escape(pluginGrade)}</BlazorHyperPluginGrade>{Environment.NewLine}";
+        string visibleProperty = pluginGrade is null
+            ? string.Empty
+            : $$"""
+              <ItemGroup>
+                <CompilerVisibleProperty Include="BlazorHyperPluginGrade" />
+              </ItemGroup>
+            """;
 
         return $$"""
             <Project Sdk="{{sdk}}">
@@ -231,10 +253,11 @@ public static partial class ScaffoldGenerator
                 <LangVersion>preview</LangVersion>
                 <Nullable>enable</Nullable>
                 <ImplicitUsings>enable</ImplicitUsings>
-              </PropertyGroup>
+            {{gradeProperty}}  </PropertyGroup>
               <ItemGroup>
             {{references}}
               </ItemGroup>
+            {{visibleProperty}}
             </Project>
             """;
     }

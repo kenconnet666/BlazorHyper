@@ -11,4 +11,14 @@
     <WarningsNotAsErrors>NETSDK1057</WarningsNotAsErrors>
     <VersionPrefix>0.1.0</VersionPrefix>
   </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="BlazorHyperPluginGrade" />
+    <CompilerVisibleProperty Include="BlazorHyperSharedZuiLibrary" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'ZFramework.Analyzers' and '$(MSBuildProjectName)' != 'ZFramework.Analyzers.Tests'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)packages\tooling\ZFramework.Analyzers\ZFramework.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
 </Project>

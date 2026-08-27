@@ -9,6 +9,7 @@
     <Project Path="packages/kernel/ZFramework.Plugins/ZFramework.Plugins.csproj" />
     <Project Path="packages/tooling/Zui.Generators/Zui.Generators.csproj" />
     <Project Path="packages/tooling/ZFramework.Cli/ZFramework.Cli.csproj" />
+    <Project Path="packages/tooling/ZFramework.Analyzers/ZFramework.Analyzers.csproj" />
     <Project Path="packages/web/ZFramework.Web/ZFramework.Web.csproj" />
     <Project Path="packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
     <Project Path="packages/providers/ZFramework.Cluster/ZFramework.Cluster.csproj" />
@@ -30,6 +31,7 @@
     <Project Path="tests/unit/ZFramework.Observability.Tests/ZFramework.Observability.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.DevReflection.Tests/ZFramework.DevReflection.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Cli.Tests/ZFramework.Cli.Tests.csproj" />
+    <Project Path="tests/unit/ZFramework.Analyzers.Tests/ZFramework.Analyzers.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Cluster.Tests/ZFramework.Cluster.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Mcp.Tests/ZFramework.Mcp.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Web.Tests/ZFramework.Web.Tests.csproj" />
