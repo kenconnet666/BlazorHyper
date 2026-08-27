@@ -11,6 +11,8 @@
     <Project Path="packages/tooling/ZFramework.Cli/ZFramework.Cli.csproj" />
     <Project Path="packages/web/ZFramework.Web/ZFramework.Web.csproj" />
     <Project Path="packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
+    <Project Path="packages/providers/ZFramework.Cluster/ZFramework.Cluster.csproj" />
+    <Project Path="packages/providers/ZFramework.Redis/ZFramework.Redis.csproj" />
     <Project Path="packages/zui/Zui.Blazor/Zui.Blazor.csproj" />
     <Project Path="packages/zui/Zui.Components/Zui.Components.csproj" />
     <Project Path="packages/zui/Zui.Css.Metadata/Zui.Css.Metadata.csproj" />
@@ -19,6 +21,7 @@
     <Project Path="packages/zui/Zui.Reactivity/Zui.Reactivity.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/integration/ZFramework.Redis.Tests/ZFramework.Redis.Tests.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.Contracts/ZFramework.TestPlugin.Contracts.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V1/ZFramework.TestPlugin.V1.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V2/ZFramework.TestPlugin.V2.csproj" />
@@ -26,6 +29,7 @@
     <Project Path="tests/unit/ZFramework.Observability.Tests/ZFramework.Observability.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.DevReflection.Tests/ZFramework.DevReflection.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Cli.Tests/ZFramework.Cli.Tests.csproj" />
+    <Project Path="tests/unit/ZFramework.Cluster.Tests/ZFramework.Cluster.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Mcp.Tests/ZFramework.Mcp.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Web.Tests/ZFramework.Web.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Web.DevServer.Tests/ZFramework.Web.DevServer.Tests.csproj" />

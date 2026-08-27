@@ -2160,6 +2160,11 @@ Cluster cache entry changed
 
 禁止让每个 UI 响应属性写 Redis。
 
+实现落点：`ZFramework.Cluster` 提供 transport-neutral Near Cache 与 fenced generation
+coordinator；`ZFramework.Redis` 使用 StackExchange.Redis 3.1 的 Hash、Lua、Pub/Sub、Stream
+和 active-pointer CAS。内存后端覆盖所有一致性状态机测试；Redis 集成测试通过
+`BLAZORHYPER_REDIS_TEST` 显式连接真实实例，缺少外部 Redis 时不会伪造数据。
+
 ### 14.2 ClusterLocalMap
 
 ```csharp
