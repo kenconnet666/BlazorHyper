@@ -2,7 +2,8 @@
 param(
     [switch]$Security,
     [switch]$Providers,
-    [switch]$Performance
+    [switch]$Performance,
+    [switch]$ReleaseArtifacts
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,11 @@ try {
     if ($Performance) {
         .\eng\performance\run-baseline.ps1 -NoBuild
         if ($LASTEXITCODE -ne 0) { throw 'Performance baseline failed.' }
+    }
+
+    if ($ReleaseArtifacts) {
+        .\eng\release\verify-artifacts.ps1 -NoBuild
+        if ($LASTEXITCODE -ne 0) { throw 'Release artifact verification failed.' }
     }
 
     if ($Providers) {
