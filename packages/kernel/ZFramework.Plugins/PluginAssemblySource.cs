@@ -70,7 +70,7 @@ public static class PluginAssemblySource
         var weakReference = new WeakReference(loadContext, trackResurrection: false);
         try
         {
-            Assembly assembly = loadContext.LoadFromAssemblyPath(assemblyPath);
+            Assembly assembly = loadContext.LoadManagedWithoutLock(assemblyPath);
             Type type = assembly.GetType(entryType, throwOnError: true, ignoreCase: false)!;
             if (!typeof(IPlugin).IsAssignableFrom(type) || type.IsAbstract || type.ContainsGenericParameters)
             {
@@ -122,7 +122,17 @@ internal sealed class CollectiblePluginLoadContext : AssemblyLoadContext
         }
 
         string? path = _resolver.ResolveAssemblyToPath(assemblyName);
-        return path is null ? null : LoadFromAssemblyPath(path);
+        return path is null ? null : LoadManagedWithoutLock(path);
+    }
+
+    public Assembly LoadManagedWithoutLock(string path)
+    {
+        using FileStream stream = new(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        return LoadFromStream(stream);
     }
 
     protected override nint LoadUnmanagedDll(string unmanagedDllName)

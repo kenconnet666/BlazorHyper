@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../packages/web/ZFramework.Web/ZFramework.Web.csproj" />
+    <ProjectReference Include="../../../packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
     <ProjectReference Include="../../../ui/Zui/Zui.csproj" />
     <ProjectReference Include="../../../ui/Zui.Components/Zui.Components.csproj" />
     <ProjectReference Include="../../../packages/agent/ZFramework.DevTools/ZFramework.DevTools.csproj" />

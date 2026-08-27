@@ -6,6 +6,7 @@ using ZFramework.DevReflection;
 using ZFramework.Mcp;
 using ZFramework.Observability;
 using ZFramework.Web;
+using ZFramework.Web.DevServer;
 using ZFramework.Sample.Approval;
 using ZFramework.Sample.Auth;
 using ZFramework.Sample.Crm;
@@ -25,6 +26,25 @@ builder.Services.AddZFrameworkWeb(
         .AddInProcess<CrmPlugin>("crm")
         .AddInProcess<ApprovalPlugin>("approval"));
 builder.Services.AddZFrameworkObservability();
+if (builder.Environment.IsDevelopment())
+{
+    string repositoryRoot = Path.GetFullPath(
+        Path.Combine(builder.Environment.ContentRootPath, "..", "..", ".."));
+    builder.Services.AddZFrameworkDevelopment(development =>
+    {
+        development.StagingRoot = Path.Combine(repositoryRoot, "artifacts", "dev-stages");
+        development
+            .AddProject<AuthPlugin>(
+                "auth",
+                Path.Combine(repositoryRoot, "plugins", "Auth", "ZFramework.Sample.Auth", "ZFramework.Sample.Auth.csproj"))
+            .AddProject<CrmPlugin>(
+                "crm",
+                Path.Combine(repositoryRoot, "plugins", "Crm", "ZFramework.Sample.Crm", "ZFramework.Sample.Crm.csproj"))
+            .AddProject<ApprovalPlugin>(
+                "approval",
+                Path.Combine(repositoryRoot, "plugins", "Approval", "ZFramework.Sample.Approval", "ZFramework.Sample.Approval.csproj"));
+    });
+}
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();

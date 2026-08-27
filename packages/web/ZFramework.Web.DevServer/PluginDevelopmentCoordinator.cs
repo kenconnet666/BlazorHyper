@@ -14,13 +14,15 @@ public sealed class PluginDevelopmentCoordinator
     private readonly Dictionary<PluginEntryId, PluginBuildResult> _activeBuilds = [];
     private readonly Queue<DevelopmentReloadEvent> _events = new();
     private readonly int _eventCapacity;
+    private readonly PluginApplyOptions _applyOptions;
 
     public PluginDevelopmentCoordinator(
         PluginGenerationManager generations,
         IPluginBuildRunner buildRunner,
         string stagingRoot,
         IEnumerable<PluginDevelopmentDescriptor> descriptors,
-        int eventCapacity = 100)
+        int eventCapacity = 100,
+        PluginApplyOptions? applyOptions = null)
     {
         _generations = generations ?? throw new ArgumentNullException(nameof(generations));
         _buildRunner = buildRunner ?? throw new ArgumentNullException(nameof(buildRunner));
@@ -30,6 +32,7 @@ public sealed class PluginDevelopmentCoordinator
         _eventCapacity = eventCapacity is > 0 and <= 10_000
             ? eventCapacity
             : throw new ArgumentOutOfRangeException(nameof(eventCapacity));
+        _applyOptions = applyOptions ?? PluginApplyOptions.DevelopmentDefault;
     }
 
     public ValueTask<DevelopmentReloadEvent> InitializeAsync(
@@ -105,7 +108,7 @@ public sealed class PluginDevelopmentCoordinator
                 PluginApplyResult applied = await _generations.ApplyAsync(
                         candidateBuilds.Values.Select(static build => build.Profile!).ToArray(),
                         candidateBuilds.Values.Select(static build => build.Source!).ToArray(),
-                        PluginApplyOptions.DevelopmentDefault,
+                        _applyOptions,
                         cancellationToken)
                     .ConfigureAwait(false);
                 foreach (PluginBuildResult build in builds)
@@ -113,7 +116,16 @@ public sealed class PluginDevelopmentCoordinator
                     _activeBuilds[build.EntryId] = build;
                 }
 
-                return Record(DevelopmentReloadStatus.Applied, applied.Affected, null);
+                string? retirementFailures = applied.RetirementFailures.Count == 0
+                    ? null
+                    : string.Join(
+                        Environment.NewLine,
+                        applied.RetirementFailures.Select(static failure =>
+                            $"{failure.Owner}: {failure.Failure}"));
+                return Record(
+                    DevelopmentReloadStatus.Applied,
+                    applied.Affected,
+                    retirementFailures);
             }
             catch (Exception exception)
             {

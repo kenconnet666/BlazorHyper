@@ -43,8 +43,11 @@ public sealed class PluginWebTests
 
         await hosted.StopAsync(TestContext.Current.CancellationToken);
 
-        Assert.Empty(manager.Current.Fibers);
+        Assert.Single(manager.Current.Fibers);
         Assert.Equal(PluginHostStatus.Stopped, provider.GetRequiredService<PluginHostState>().Snapshot().Status);
+
+        await manager.DisposeAsync();
+        Assert.Empty(manager.Current.Fibers);
     }
 
     [Fact]

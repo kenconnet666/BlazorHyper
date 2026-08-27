@@ -69,6 +69,52 @@ public sealed class PluginRuntimeTests
     }
 
     [Fact]
+    public async Task Collectible_plugin_load_does_not_lock_the_managed_stage_file()
+    {
+        string repository = FindRepositoryRoot();
+        string sourceAssembly = Path.Combine(
+            repository,
+            "tests",
+            "plugin-fixtures",
+            "ZFramework.TestPlugin.V1",
+            "bin",
+            "Debug",
+            "net11.0",
+            "ZFramework.TestPlugin.dll");
+        string stage = Path.Combine(
+            Path.GetTempPath(),
+            $"blazorhyper-unlocked-stage-{Guid.NewGuid():n}");
+        Directory.CreateDirectory(stage);
+        string stagedAssembly = Path.Combine(stage, "ZFramework.TestPlugin.dll");
+        File.Copy(sourceAssembly, stagedAssembly);
+        var owner = new PluginOwner(
+            new PluginEntryId("unlocked-stage"),
+            new PluginGeneration(1),
+            FiberId.New());
+        PluginCandidateSource source = PluginAssemblySource.Create(
+            owner.EntryId,
+            stagedAssembly,
+            "ZFramework.TestPlugin.TestPlugin");
+
+        PluginInstance instance = await source.Load(
+            owner,
+            TestContext.Current.CancellationToken);
+        try
+        {
+            File.Delete(stagedAssembly);
+            Assert.False(File.Exists(stagedAssembly));
+        }
+        finally
+        {
+            if (instance.Lifetime is not null)
+            {
+                await instance.Lifetime.DisposeAsync();
+            }
+            if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Missing_provider_and_required_consumers_become_pending_with_evidence()
     {
         PluginProfileEntry missingProvider = Entry(
@@ -499,6 +545,17 @@ public sealed class PluginRuntimeTests
 
     private static ContentHash Hash(string value) => new(
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant());
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null &&
+               !File.Exists(Path.Combine(directory.FullName, "BlazorHyper.slnx")))
+        {
+            directory = directory.Parent;
+        }
+        return directory?.FullName ?? throw new DirectoryNotFoundException();
+    }
 
     private interface ICounterService
     {

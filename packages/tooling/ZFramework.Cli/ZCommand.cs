@@ -184,7 +184,8 @@ public static class ZCommand
         var environment = new Dictionary<string, string?>
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Development",
-            ["BlazorHyper__DevReflection__Mode"] = reflection
+            ["BlazorHyper__DevReflection__Mode"] = reflection,
+            ["DOTNET_WATCH_RESTART_ON_RUDE_EDIT"] = "1"
         };
         ProcessResult result = await RunProcessAsync(
             "dotnet",

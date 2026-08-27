@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
@@ -7,6 +9,31 @@ namespace ZFramework.Web.DevServer.Tests;
 
 public sealed class DevelopmentCoordinatorTests
 {
+    [Fact]
+    public async Task Development_services_register_one_coordinator_and_hosted_watcher()
+    {
+        PluginProfileEntry template = CreateEntry();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddZFrameworkWeb(new SemanticVersion("0.1.0"));
+        services.AddZFrameworkDevelopment(options => options.Add(
+            new PluginDevelopmentDescriptor(
+                template,
+                Path.Combine(Environment.CurrentDirectory, "fixture.csproj"),
+                "fixture.dll",
+                "Fixture.Plugin",
+                [])));
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        Assert.NotNull(provider.GetRequiredService<PluginDevelopmentCoordinator>());
+        Assert.IsType<DotNetPluginBuildRunner>(
+            provider.GetRequiredService<IPluginBuildRunner>());
+        Assert.Contains(
+            provider.GetServices<IHostedService>(),
+            static service => service is PluginSourceWatcher);
+    }
+
     [Theory]
     [InlineData("Page.cs", true, false, ReloadLevel.PluginGenerationSwap)]
     [InlineData("Page.cs", false, true, ReloadLevel.MetadataUpdate)]

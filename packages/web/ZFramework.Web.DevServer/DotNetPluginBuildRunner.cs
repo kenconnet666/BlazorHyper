@@ -58,12 +58,20 @@ public sealed class DotNetPluginBuildRunner : IPluginBuildRunner
 
             ContentHash hash = await PluginPackageVerifier.ComputeContentHashAsync(stage, cancellationToken)
                 .ConfigureAwait(false);
-            PluginManifest manifest = descriptor.Template.Manifest with
+            PluginManifest manifest = GeneratedPluginManifestLoader.LoadDirectory(stage, hash);
+            if (!string.Equals(
+                    manifest.EntryAssembly,
+                    descriptor.EntryAssembly,
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(
+                    manifest.EntryType,
+                    descriptor.EntryType,
+                    StringComparison.Ordinal))
             {
-                EntryAssembly = descriptor.EntryAssembly,
-                EntryType = descriptor.EntryType,
-                ContentHash = hash
-            };
+                return Failure(
+                    $"Generated entry '{manifest.EntryAssembly}:{manifest.EntryType}' does not match " +
+                    $"configured entry '{descriptor.EntryAssembly}:{descriptor.EntryType}'.");
+            }
             PluginProfileEntry profile = descriptor.Template with { Manifest = manifest };
             string entryAssembly = Path.Combine(stage, descriptor.EntryAssembly);
             if (!File.Exists(entryAssembly))
@@ -76,13 +84,23 @@ public sealed class DotNetPluginBuildRunner : IPluginBuildRunner
                 entryAssembly,
                 descriptor.EntryType,
                 descriptor.SharedAssemblies);
+            PluginCandidateSource stagedSource = new(
+                source.EntryId,
+                async (owner, token) =>
+                {
+                    PluginInstance instance = await source.Load(owner, token).ConfigureAwait(false);
+                    return instance with
+                    {
+                        Lifetime = new DevelopmentStageLifetime(instance.Lifetime, stage)
+                    };
+                });
             completed = true;
             return new PluginBuildResult(
                 profile.EntryId,
                 true,
                 stage,
                 profile,
-                source,
+                stagedSource,
                 stopwatch.Elapsed,
                 output.ToString(),
                 null);
@@ -114,6 +132,45 @@ public sealed class DotNetPluginBuildRunner : IPluginBuildRunner
             if (!completed && Directory.Exists(stage))
             {
                 Directory.Delete(stage, recursive: true);
+            }
+        }
+    }
+
+    private sealed class DevelopmentStageLifetime(
+        IAsyncDisposable? inner,
+        string stagePath) : IAsyncDisposable
+    {
+        private int _disposed;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+            if (inner is not null)
+            {
+                await inner.DisposeAsync().ConfigureAwait(false);
+            }
+
+            for (int attempt = 1; attempt <= 10; attempt++)
+            {
+                try
+                {
+                    if (Directory.Exists(stagePath))
+                    {
+                        Directory.Delete(stagePath, recursive: true);
+                    }
+                    return;
+                }
+                catch (IOException) when (attempt != 10)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(50 * attempt)).ConfigureAwait(false);
+                }
+                catch (UnauthorizedAccessException) when (attempt != 10)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(50 * attempt)).ConfigureAwait(false);
+                }
             }
         }
     }

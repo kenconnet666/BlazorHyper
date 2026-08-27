@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -49,22 +48,7 @@ public sealed class PluginHostOptions
     {
         var id = new PluginEntryId(entryId);
         Assembly assembly = typeof(TPlugin).Assembly;
-        if (assembly.Location.Length == 0)
-        {
-            throw new InvalidOperationException(
-                $"In-process development plugin '{typeof(TPlugin)}' must have a physical assembly.");
-        }
-
-        ContentHash hash;
-        using (FileStream stream = new(
-                   assembly.Location,
-                   FileMode.Open,
-                   FileAccess.Read,
-                   FileShare.ReadWrite | FileShare.Delete))
-        {
-            hash = new ContentHash(Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant());
-        }
-        PluginManifest manifest = GeneratedPluginManifestLoader.LoadAssembly(assembly, hash);
+        PluginManifest manifest = GeneratedPluginManifestLoader.LoadAssembly(assembly);
         if (!string.Equals(
                 manifest.EntryType,
                 typeof(TPlugin).FullName,
@@ -152,8 +136,9 @@ public sealed class PluginHostState
 internal sealed class PluginHostService(
     PluginGenerationManager generations,
     PluginHostOptions options,
-    PluginHostState state) : IHostedService
+    PluginHostState state) : IHostedService, IDisposable
 {
+    private IDisposable? _subscription;
     private readonly PluginEntryId[] _configuredEntries = options.Registrations
         .Select(static item => item.Profile.EntryId)
         .OrderBy(static id => id.Value, StringComparer.Ordinal)
@@ -174,6 +159,11 @@ internal sealed class PluginHostService(
                     cancellationToken)
                 .ConfigureAwait(false);
             state.Set(PluginHostStatus.Active, result.Snapshot, _configuredEntries);
+            _subscription = generations.Subscribe((snapshot, _) =>
+            {
+                state.Set(PluginHostStatus.Active, snapshot, _configuredEntries);
+                return ValueTask.CompletedTask;
+            });
         }
         catch (Exception exception)
         {
@@ -182,24 +172,19 @@ internal sealed class PluginHostService(
         }
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken)
+    public Task StopAsync(CancellationToken cancellationToken)
     {
+        _subscription?.Dispose();
+        _subscription = null;
         state.Set(PluginHostStatus.Stopping, generations.Current, _configuredEntries);
-        try
-        {
-            PluginApplyResult result = await generations.ApplyAsync(
-                    [],
-                    [],
-                    options.ApplyOptions,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            state.Set(PluginHostStatus.Stopped, result.Snapshot, _configuredEntries);
-        }
-        catch (Exception exception)
-        {
-            state.Set(PluginHostStatus.Faulted, generations.Current, _configuredEntries, exception);
-            throw;
-        }
+        state.Set(PluginHostStatus.Stopped, generations.Current, _configuredEntries);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        _subscription?.Dispose();
+        _subscription = null;
     }
 }
 

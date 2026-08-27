@@ -46,3 +46,26 @@ Development 的 `http` launch profile 只监听 HTTP，因此宿主不会在 Dev
 `UseHttpsRedirection`；Production 仍启用 HSTS 与 HTTPS 重定向。开发宿主只保留一个明确的
 `http` profile；需要本地 HTTPS 时由 Rider/Kestrel 显式传入 HTTPS URL 和开发证书，不应把
 HTTP profile 重定向到一个未监听的端口。
+
+## Development plugin Harness
+
+`BlazorHyper.Web` 在 Development 中通过 `AddZFrameworkDevelopment` 注册 Auth、CRM 和
+Approval 项目。Hosted watcher 会在 Kestrel 接受流量前把三个项目构建到
+`artifacts/dev-stages/<entry>/<generation>-<nonce>`，从 stage 重新读取 generated manifest
+与 source fingerprint，并以 collectible generation 原子替换启动 profile。
+
+保存 LivePlugin 的 `.cs/.razor/.json/.js/.css` 后：
+
+1. watcher 去抖并归并 entry；
+2. `dotnet build --no-restore --output <immutable-stage>`；
+3. 读取新 generated manifest；
+4. `PluginGenerationManager.ApplyAsync` 做 closure reload；
+5. 等待浏览器 snapshot subscriber/render acknowledgement；
+6. 旧 generation lease drain；
+7. ALC unload audit；
+8. 删除旧 stage。
+
+编译或 activation 失败只记录 Rejected event，当前页面、API、capability 和 stage 保持不变。
+Host 停止时先停止 watcher，再由 DI dispose `PluginGenerationManager`；不能使用带 shutdown
+cancellation token 的空 profile swap，否则正在关闭的 circuit subscriber 会把正常退出误判为
+rollback。

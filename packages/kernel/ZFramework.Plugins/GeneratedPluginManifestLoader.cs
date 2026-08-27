@@ -10,13 +10,31 @@ public static class GeneratedPluginManifestLoader
 {
     public const string CatalogTypeName = "ZFramework.Generated.PluginManifestCatalog";
 
+    public static PluginManifest LoadAssembly(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        if (assembly.Location.Length == 0)
+        {
+            throw new PluginPackageVerificationException(
+                $"Assembly '{assembly.GetName().Name}' has no physical file for content hashing.");
+        }
+        using FileStream stream = new(
+            assembly.Location,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        var hash = new ContentHash(
+            Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant());
+        return LoadAssembly(assembly, hash);
+    }
+
     public static PluginManifest LoadAssembly(Assembly assembly, ContentHash contentHash)
     {
         ArgumentNullException.ThrowIfNull(assembly);
         string displayName = assembly.Location.Length == 0
             ? assembly.GetName().Name ?? "in-memory assembly"
             : assembly.Location;
-        return CreateManifest(assembly, displayName, contentHash) ??
+        return CreateManifest(assembly, displayName, assembly.ManifestModule.Name, contentHash) ??
                throw new PluginPackageVerificationException(
                    $"No generated '{CatalogTypeName}' was found in '{displayName}'.");
     }
@@ -74,7 +92,11 @@ public static class GeneratedPluginManifestLoader
             Assembly assembly;
             try { assembly = loadContext.LoadManagedWithoutLock(Path.GetFullPath(assemblyPath)); }
             catch (BadImageFormatException) { return null; }
-            return CreateManifest(assembly, assemblyPath, contentHash);
+            return CreateManifest(
+                assembly,
+                assemblyPath,
+                Path.GetFileName(assemblyPath),
+                contentHash);
         }
         catch (TargetInvocationException exception) when (exception.InnerException is not null)
         {
@@ -91,6 +113,7 @@ public static class GeneratedPluginManifestLoader
     private static PluginManifest? CreateManifest(
         Assembly assembly,
         string displayName,
+        string expectedEntryAssembly,
         ContentHash contentHash)
     {
         Type? catalog = assembly.GetType(CatalogTypeName, throwOnError: false, ignoreCase: false);
@@ -118,11 +141,13 @@ public static class GeneratedPluginManifestLoader
             throw new PluginPackageVerificationException(
                 $"Generated catalog in '{displayName}' returned an invalid manifest.");
         }
-        string moduleName = assembly.ManifestModule.Name;
-        if (!string.Equals(moduleName, manifest.EntryAssembly, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(
+                expectedEntryAssembly,
+                manifest.EntryAssembly,
+                StringComparison.OrdinalIgnoreCase))
         {
             throw new PluginPackageVerificationException(
-                $"Generated entry assembly '{manifest.EntryAssembly}' does not match '{moduleName}'.");
+                $"Generated entry assembly '{manifest.EntryAssembly}' does not match '{expectedEntryAssembly}'.");
         }
         return manifest;
     }
