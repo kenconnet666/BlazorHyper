@@ -45,12 +45,14 @@ public sealed class PluginRuntimeSnapshot
         PluginDependencyGraph graph,
         ImmutableDictionary<PluginEntryId, PluginFiber> fibers,
         CapabilitySnapshot capabilities,
+        ContributionSnapshot contributions,
         DateTimeOffset capturedAt)
     {
         Revision = revision;
         Graph = graph;
         Fibers = fibers;
         Capabilities = capabilities;
+        Contributions = contributions;
         CapturedAt = capturedAt;
     }
 
@@ -58,6 +60,7 @@ public sealed class PluginRuntimeSnapshot
     public PluginDependencyGraph Graph { get; }
     public ImmutableDictionary<PluginEntryId, PluginFiber> Fibers { get; }
     public CapabilitySnapshot Capabilities { get; }
+    public ContributionSnapshot Contributions { get; }
     public DateTimeOffset CapturedAt { get; }
 
     public PluginCapabilityLease<TContract>? Acquire<TContract>(
@@ -122,6 +125,8 @@ public sealed class PluginCapabilityLease<TContract> : IAsyncDisposable, IDispos
 public sealed class PluginGenerationManager : IAsyncDisposable
 {
     private readonly SemaphoreSlim _applyGate = new(1, 1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid,
+        Func<PluginRuntimeSnapshot, CancellationToken, ValueTask>> _subscribers = new();
     private readonly SemanticVersion _hostApi;
     private PluginRuntimeSnapshot _current;
     private int _disposed;
@@ -135,10 +140,25 @@ public sealed class PluginGenerationManager : IAsyncDisposable
             emptyGraph,
             ImmutableDictionary<PluginEntryId, PluginFiber>.Empty,
             new PluginCapabilityStore().Snapshot(),
+            new PluginContributionStore().Snapshot(),
             DateTimeOffset.UtcNow);
     }
 
     public PluginRuntimeSnapshot Current => Volatile.Read(ref _current);
+
+    public IDisposable Subscribe(
+        Func<PluginRuntimeSnapshot, CancellationToken, ValueTask> subscriber)
+    {
+        ArgumentNullException.ThrowIfNull(subscriber);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        Guid id = Guid.NewGuid();
+        if (!_subscribers.TryAdd(id, subscriber))
+        {
+            throw new InvalidOperationException("Could not register plugin snapshot subscriber.");
+        }
+
+        return new PluginSnapshotSubscription(_subscribers, id);
+    }
 
     public async ValueTask<PluginApplyResult> ApplyAsync(
         IReadOnlyList<PluginProfileEntry> profile,
@@ -187,6 +207,8 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                     .ConfigureAwait(false);
             var capabilityStore = new PluginCapabilityStore();
             capabilityStore.Import(previous.Capabilities, affected);
+            var contributionStore = new PluginContributionStore();
+            contributionStore.Import(previous.Contributions, affected);
             var fibers = previous.Fibers
                 .Where(pair => !affected.Contains(pair.Key) && graph.Nodes.ContainsKey(pair.Key))
                 .ToImmutableDictionary();
@@ -238,7 +260,8 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                         fiber.Owner,
                         entry,
                         fiber.Effects,
-                        capabilityStore);
+                        capabilityStore,
+                        contributionStore);
                     fiber.AttachContext(context);
                     await instance.Plugin.ConfigureAsync(context, cancellationToken).ConfigureAwait(false);
                     if (hotStates.TryGetValue(entryId, out PluginHotState? state))
@@ -289,8 +312,51 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                 graph,
                 builder.ToImmutable(),
                 capabilityStore.Snapshot(),
+                contributionStore.Snapshot(),
                 DateTimeOffset.UtcNow);
             Volatile.Write(ref _current, candidate);
+
+            try
+            {
+                await NotifySubscribersAsync(candidate, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception subscriberFailure)
+            {
+                Volatile.Write(ref _current, previous);
+                try
+                {
+                    await NotifySubscribersAsync(previous, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // The original notification failure remains the rollback evidence.
+                }
+
+                foreach (PluginFiber fiber in staged.Where(static fiber => fiber.State == PluginFiberState.Active))
+                {
+                    fiber.Leases.BeginQuiescing();
+                }
+
+                foreach (PluginFiber fiber in staged.Where(static fiber => fiber.State == PluginFiberState.Active))
+                {
+                    try
+                    {
+                        await fiber.Leases.WaitForDrainAsync(
+                                applyOptions.DrainTimeout,
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Candidate is already unreachable through the active pointer. Cleanup below
+                        // records any retained references through the normal unload audit path.
+                    }
+                }
+
+                await RollbackCandidateAsync(staged, subscriberFailure, cancellationToken)
+                    .ConfigureAwait(false);
+                throw new PluginSwapRollbackException(subscriberFailure);
+            }
 
             PluginFiber[] retiring = GetRetiring(previous, affected);
             try
@@ -401,6 +467,31 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         affected.UnionWith(previous.GetReloadClosure(changed));
         affected.UnionWith(next.GetReloadClosure(changed));
         return affected;
+    }
+
+    private async ValueTask NotifySubscribersAsync(
+        PluginRuntimeSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        List<Exception>? failures = null;
+        foreach (Func<PluginRuntimeSnapshot, CancellationToken, ValueTask> subscriber in
+                 _subscribers.Values.ToArray())
+        {
+            try
+            {
+                await subscriber(snapshot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                failures ??= [];
+                failures.Add(exception);
+            }
+        }
+
+        if (failures is not null)
+        {
+            throw new AggregateException("Plugin snapshot subscriber failed.", failures);
+        }
     }
 
     private static bool Equivalent(PluginProfileEntry left, PluginProfileEntry right) =>
@@ -635,6 +726,22 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         }
 
         return instance?.UnloadReference;
+    }
+}
+
+internal sealed class PluginSnapshotSubscription(
+    System.Collections.Concurrent.ConcurrentDictionary<Guid,
+        Func<PluginRuntimeSnapshot, CancellationToken, ValueTask>> subscribers,
+    Guid id) : IDisposable
+{
+    private int _disposed;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            subscribers.TryRemove(id, out _);
+        }
     }
 }
 

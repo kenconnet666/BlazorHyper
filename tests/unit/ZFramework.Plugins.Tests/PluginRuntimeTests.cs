@@ -343,6 +343,32 @@ public sealed class PluginRuntimeTests
         Assert.Equal(42, v2.Count);
     }
 
+    [Fact]
+    public async Task Snapshot_subscriber_failure_rolls_every_consumer_back_to_last_known_good()
+    {
+        await using var manager = new PluginGenerationManager(HostApi);
+        PluginProfileEntry v1 = Entry("subscriber", version: "1.0.0");
+        PluginApplyResult active = await manager.ApplyAsync(
+            [v1],
+            [Source(v1, () => new TracePlugin("v1", []))],
+            cancellationToken: TestContext.Current.CancellationToken);
+        using IDisposable subscription = manager.Subscribe(
+            (snapshot, _) => snapshot.Revision > active.Snapshot.Revision
+                ? ValueTask.FromException(new InvalidOperationException("outlet failed"))
+                : ValueTask.CompletedTask);
+
+        PluginProfileEntry v2 = Entry("subscriber", version: "2.0.0");
+        await Assert.ThrowsAsync<PluginSwapRollbackException>(
+            () => manager.ApplyAsync(
+                    [v2],
+                    [Source(v2, () => new TracePlugin("v2", []))],
+                    cancellationToken: TestContext.Current.CancellationToken)
+                .AsTask());
+
+        Assert.Same(active.Snapshot, manager.Current);
+        Assert.Equal(PluginFiberState.Active, manager.Current.Fibers[v1.EntryId].State);
+    }
+
     private static PluginCandidateSource Source(
         PluginProfileEntry entry,
         Func<IPlugin> factory) =>

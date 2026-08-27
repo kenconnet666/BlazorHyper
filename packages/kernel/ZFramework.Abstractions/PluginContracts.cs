@@ -29,6 +29,7 @@ public interface IPluginContext
     PluginOwner Owner { get; }
     PluginProfileEntry Entry { get; }
     IEffectScope Effects { get; }
+    IPluginContributionWriter Contributions { get; }
 
     EffectRegistration Provide<TContract>(
         Capability<TContract> capability,

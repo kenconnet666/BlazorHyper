@@ -11,6 +11,7 @@
 3. 插件产生的每一项注册、订阅、后台任务、浏览器引用和缓存条目都有明确 owner，并能由一个可等待的 Effect 逆向撤销。
 4. 新 generation 在完整加载、依赖解析、状态恢复和 probation 成功前不可见。
 5. 切换以单次原子 snapshot 交换完成；切换前失败不影响旧 generation，切换后失败触发显式 rollback。
+   Page、API、Asset、Action、Inspector 等扩展全部进入同一 generation-local contribution store；不允许 Configure 阶段直接修改全局路由或静态 registry。
 6. required provider 先激活、consumer 后激活；停止顺序严格相反。optional provider 不进入强制重载闭包，除非 consumer 明确选择 `ReloadOnChange`。
 7. ALC 是卸载和依赖隔离边界，不是安全沙箱。v1 只接受受信任的进程内插件。
 

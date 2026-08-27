@@ -2,9 +2,10 @@ using ZFramework.Abstractions;
 
 namespace ZFramework.Plugins;
 
-public sealed class PluginContext : IPluginContext
+public sealed class PluginContext : IPluginContext, IPluginContributionWriter
 {
     private readonly PluginCapabilityStore _capabilities;
+    private readonly PluginContributionStore _contributions;
     private readonly HashSet<CapabilityId> _declaredProvides;
     private readonly Dictionary<CapabilityId, CapabilityRequirementKind> _declaredRequires;
 
@@ -12,12 +13,14 @@ public sealed class PluginContext : IPluginContext
         PluginOwner owner,
         PluginProfileEntry entry,
         PluginEffectScope effects,
-        PluginCapabilityStore capabilities)
+        PluginCapabilityStore capabilities,
+        PluginContributionStore contributions)
     {
         Owner = owner;
         Entry = entry;
         Effects = effects;
         _capabilities = capabilities;
+        _contributions = contributions;
         _declaredProvides = entry.Manifest.Provides
             .Select(static declaration => declaration.Id)
             .ToHashSet();
@@ -28,6 +31,14 @@ public sealed class PluginContext : IPluginContext
     public PluginOwner Owner { get; }
     public PluginProfileEntry Entry { get; }
     public IEffectScope Effects { get; }
+    public IPluginContributionWriter Contributions => this;
+
+    public EffectRegistration Add<TContract>(
+        ContributionCatalogId catalog,
+        ContributionId id,
+        TContract value)
+        where TContract : class =>
+        _contributions.Add((PluginEffectScope)Effects, Owner, catalog, id, value);
 
     public EffectRegistration Provide<TContract>(
         Capability<TContract> capability,
