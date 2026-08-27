@@ -13,6 +13,26 @@ namespace Zui.Blazor.Tests;
 public sealed class UiRendererTests
 {
     [Fact]
+    public void Metadata_update_bus_is_reversible_and_reports_updated_types()
+    {
+        IReadOnlyList<Type>? observed = null;
+        int calls = 0;
+        using IDisposable subscription = ZuiMetadataUpdateHandler.Subscribe(types =>
+        {
+            calls++;
+            observed = types;
+        });
+
+        ZuiMetadataUpdateHandler.UpdateApplication([typeof(UiRendererTests)]);
+        Assert.Equal(1, calls);
+        Assert.Equal(typeof(UiRendererTests), Assert.Single(observed!));
+
+        subscription.Dispose();
+        ZuiMetadataUpdateHandler.UpdateApplication([typeof(string)]);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public void Generated_dom_catalog_covers_html_svg_and_aria()
     {
         Assert.Equal(134, typeof(HtmlTags).GetProperties().Length);

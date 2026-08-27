@@ -12,6 +12,7 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
     private UiRenderSession? _session;
     private ReactiveReaction? _renderReaction;
     private ReactiveObject? _attachedState;
+    private IDisposable? _metadataSubscription;
 
     [Inject]
     public CssRegistry CssRegistry { get; set; } = null!;
@@ -43,6 +44,11 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
             $"view:{_session.Id}",
             () => new ValueTask(InvokeAsync(StateHasChanged)),
             _session.Id);
+        _metadataSubscription = ZuiMetadataUpdateHandler.Subscribe(
+            updatedTypes =>
+            {
+                _ = InvokeAsync(StateHasChanged);
+            });
     }
 
     protected override void OnParametersSet()
@@ -125,6 +131,8 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
         _renderReaction = null;
         _session?.Dispose();
         _session = null;
+        _metadataSubscription?.Dispose();
+        _metadataSubscription = null;
         return ValueTask.CompletedTask;
     }
 }

@@ -6,6 +6,7 @@
     <Project Path="packages/kernel/ZFramework.Plugins/ZFramework.Plugins.csproj" />
     <Project Path="packages/tooling/Zui.Generators/Zui.Generators.csproj" />
     <Project Path="packages/web/ZFramework.Web/ZFramework.Web.csproj" />
+    <Project Path="packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
     <Project Path="packages/zui/Zui.Blazor/Zui.Blazor.csproj" />
     <Project Path="packages/zui/Zui.Css.Metadata/Zui.Css.Metadata.csproj" />
     <Project Path="packages/zui/Zui.Css/Zui.Css.csproj" />
@@ -18,6 +19,7 @@
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V2/ZFramework.TestPlugin.V2.csproj" />
     <Project Path="tests/unit/ZFramework.Plugins.Tests/ZFramework.Plugins.Tests.csproj" />
     <Project Path="tests/unit/ZFramework.Web.Tests/ZFramework.Web.Tests.csproj" />
+    <Project Path="tests/unit/ZFramework.Web.DevServer.Tests/ZFramework.Web.DevServer.Tests.csproj" />
     <Project Path="tests/unit/Zui.Blazor.Tests/Zui.Blazor.Tests.csproj" />
     <Project Path="tests/unit/Zui.Css.Tests/Zui.Css.Tests.csproj" />
     <Project Path="tests/unit/Zui.Reactivity.Tests/Zui.Reactivity.Tests.csproj" />

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Build, watch, classify, and atomically reload BlazorHyper development plugins.</Description>
+    <PackageId>ZFramework.Web.DevServer</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\ZFramework.Web\ZFramework.Web.csproj" />
+    <ProjectReference Include="..\..\kernel\ZFramework.Plugins\ZFramework.Plugins.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>
