@@ -66,14 +66,21 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationStateProvider, SamplePluginAuthenticationStateProvider>();
 builder.Services.AddBlazorHyperRuntimeDiagnostics();
 
+DevReflectionMode reflectionMode = ReadReflectionMode(builder.Configuration);
+if (!builder.Environment.IsDevelopment() && reflectionMode != DevReflectionMode.Off)
+{
+    new DevReflectionOptions(
+        reflectionMode,
+        DevReflectionApprovalPolicy.Deny,
+        IsDevelopment: false,
+        IsLoopbackOrStdio: true,
+        TimeSpan.FromMinutes(10),
+        TimeSpan.FromSeconds(30),
+        1024 * 1024).Validate();
+}
+
 if (builder.Environment.IsDevelopment())
 {
-    DevReflectionMode reflectionMode = Enum.TryParse(
-        builder.Configuration["BlazorHyper:DevReflection:Mode"],
-        ignoreCase: true,
-        out DevReflectionMode configuredMode)
-        ? configuredMode
-        : DevReflectionMode.Off;
     var reflection = new DevReflectionOptions(
         reflectionMode,
         DevReflectionApprovalPolicy.TrustedLocal,
@@ -90,6 +97,10 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 app.UseBlazorHyperSecurityHeaders(app.Environment);
+if (app.Environment.IsDevelopment())
+{
+    app.UseBlazorHyperMcpLoopbackPolicy();
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -114,3 +125,17 @@ app.MapRazorComponents<App>()
         options.ContentSecurityFrameAncestorsPolicy = "'none'");
 
 app.Run();
+
+static DevReflectionMode ReadReflectionMode(IConfiguration configuration)
+{
+    string? value = configuration["BlazorHyper:DevReflection:Mode"];
+    if (string.IsNullOrWhiteSpace(value)) return DevReflectionMode.Off;
+    if (Enum.TryParse(value, ignoreCase: true, out DevReflectionMode mode) &&
+        Enum.IsDefined(mode))
+    {
+        return mode;
+    }
+
+    throw new InvalidOperationException(
+        $"Unknown BlazorHyper Dev Reflection mode '{value}'.");
+}

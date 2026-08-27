@@ -55,7 +55,8 @@ public sealed record ObservationDescriptor(
     DataClassification Classification,
     TimeSpan Timeout,
     int MaximumResponseBytes,
-    string? RequiredScope = null);
+    string? RequiredScope = null,
+    int MaximumRequestBytes = 64 * 1024);
 
 public sealed record ActionDescriptor(
     ControlPlaneId Id,
@@ -66,7 +67,9 @@ public sealed record ActionDescriptor(
     bool RequiresApproval,
     bool SupportsDryRun,
     TimeSpan Timeout,
-    string AuditCategory);
+    string AuditCategory,
+    int MaximumRequestBytes = 256 * 1024,
+    int MaximumResponseBytes = 512 * 1024);
 
 public sealed record InspectorDescriptor(
     ControlPlaneId Id,

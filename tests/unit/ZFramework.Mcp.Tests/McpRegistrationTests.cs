@@ -1,3 +1,6 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -80,6 +83,40 @@ public sealed class McpRegistrationTests
 
         Assert.NotNull(host.Services.GetService<DevReflectionService>());
         Assert.NotNull(host.Services.GetService<McpControlPlaneOptions>());
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", null, 204)]
+    [InlineData("::1", "http://localhost:5076", 204)]
+    [InlineData("10.0.0.8", null, 403)]
+    [InlineData("127.0.0.1", "https://evil.example", 403)]
+    [InlineData("127.0.0.1", "http://localhost:5077", 403)]
+    public async Task Http_transport_requires_loopback_and_same_origin(
+        string remoteAddress,
+        string? origin,
+        int expectedStatus)
+    {
+        using ServiceProvider services = new ServiceCollection().BuildServiceProvider();
+        var application = new ApplicationBuilder(services);
+        application.UseBlazorHyperMcpLoopbackPolicy();
+        application.Run(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            return Task.CompletedTask;
+        });
+        var context = new DefaultHttpContext
+        {
+            RequestServices = services
+        };
+        context.Connection.RemoteIpAddress = IPAddress.Parse(remoteAddress);
+        context.Request.Path = "/mcp";
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("localhost", 5076);
+        if (origin is not null) context.Request.Headers.Origin = origin;
+
+        await application.Build()(context);
+
+        Assert.Equal(expectedStatus, context.Response.StatusCode);
     }
 
     private sealed class TestEnvironment(string name) : IHostEnvironment

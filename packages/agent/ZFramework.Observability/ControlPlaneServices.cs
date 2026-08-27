@@ -41,6 +41,7 @@ public sealed class ObservationService
             throw new KeyNotFoundException($"Observation '{id}' is not registered.");
         PluginOwner? owner = contribution?.Owner;
         ObservationDescriptor descriptor = registration.Descriptor;
+        JsonBudget.EnsureWithin(request, descriptor.MaximumRequestBytes, "Observation request");
         EnsureScope(caller, descriptor.RequiredScope);
         string correlation = Guid.NewGuid().ToString("n");
         _timeline.Add("observation", "start", correlation, snapshot.Revision, owner);
@@ -123,7 +124,8 @@ public sealed record ActionResult(
     string CorrelationId,
     PluginOwner? Owner,
     bool FromIdempotencyCache,
-    DateTimeOffset CompletedAt);
+    DateTimeOffset CompletedAt,
+    bool Truncated = false);
 
 public sealed class ActionService
 {
@@ -169,6 +171,7 @@ public sealed class ActionService
         string policyCorrelation = Guid.NewGuid().ToString("n");
         try
         {
+            JsonBudget.EnsureWithin(request, descriptor.MaximumRequestBytes, "Action request");
             foreach (string scope in descriptor.RequiredScopes)
             {
                 ObservationService.EnsureScope(caller, scope);
@@ -244,12 +247,16 @@ public sealed class ActionService
                 }
             }
             (JsonNode? redacted, _) = JsonRedactor.Redact(response);
-            var result = new ActionResult(
+            (JsonNode? bounded, bool truncated) = JsonBudget.Apply(
                 redacted,
+                descriptor.MaximumResponseBytes);
+            var result = new ActionResult(
+                bounded,
                 correlation,
                 owner,
                 false,
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                truncated);
             if (cacheKey is not null)
             {
                 _idempotency[cacheKey] = new CacheEntry(
@@ -328,6 +335,21 @@ internal static class JsonRedactor
 
 internal static class JsonBudget
 {
+    public static void EnsureWithin(JsonNode? node, int maximumBytes, string description)
+    {
+        if (maximumBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        }
+
+        if (node is not null && Encoding.UTF8.GetByteCount(node.ToJsonString()) > maximumBytes)
+        {
+            throw new ArgumentException(
+                $"{description} exceeds the {maximumBytes}-byte budget.",
+                nameof(node));
+        }
+    }
+
     public static (JsonNode? Node, bool Truncated) Apply(JsonNode? node, int maximumBytes)
     {
         if (maximumBytes <= 0)

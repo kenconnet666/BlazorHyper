@@ -148,6 +148,59 @@ public sealed class ControlPlaneTests
     }
 
     [Fact]
+    public async Task Observation_and_action_enforce_request_and_response_budgets()
+    {
+        await using var manager = new PluginGenerationManager(new SemanticVersion("0.1.0"));
+        var system = new SystemControlPlaneRegistry();
+        using IDisposable observation = system.RegisterObservation(
+            new ObservationRegistration(
+                new ObservationDescriptor(
+                    new ControlPlaneId("system.test.budgeted-observation"),
+                    "Budgeted observation",
+                    "1",
+                    DataClassification.Internal,
+                    TimeSpan.FromSeconds(1),
+                    MaximumResponseBytes: 1024,
+                    RequiredScope: "read",
+                    MaximumRequestBytes: 16),
+                static (_, _) => ValueTask.FromResult<JsonNode?>(new JsonObject())));
+        using IDisposable action = system.RegisterAction(
+            new ActionRegistration(
+                new ActionDescriptor(
+                    new ControlPlaneId("system.test.budgeted-action"),
+                    "Budgeted action",
+                    "1",
+                    ActionRisk.ReadOnly,
+                    new HashSet<string> { "read" },
+                    RequiresApproval: false,
+                    SupportsDryRun: false,
+                    TimeSpan.FromSeconds(1),
+                    "test",
+                    MaximumRequestBytes: 16,
+                    MaximumResponseBytes: 64),
+                static (_, _) => ValueTask.FromResult<JsonNode?>(
+                    JsonValue.Create(new string('x', 1024)))));
+        var caller = new ControlPlaneCaller("tester", new HashSet<string> { "read" }, true);
+
+        var observations = new ObservationService(manager, new TimelineStore(), system);
+        await Assert.ThrowsAsync<ArgumentException>(() => observations.ReadAsync(
+                new ControlPlaneId("system.test.budgeted-observation"),
+                JsonValue.Create(new string('x', 100)),
+                caller,
+                TestContext.Current.CancellationToken)
+            .AsTask());
+
+        var actions = new ActionService(manager, new TimelineStore(), new AuditStore(), system);
+        ActionResult result = await actions.InvokeAsync(
+            new ControlPlaneId("system.test.budgeted-action"),
+            null,
+            caller,
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(result.Truncated);
+        Assert.True(result.Data!["truncated"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task Plugin_removal_atomically_removes_control_plane_catalog_entries()
     {
         await using var manager = new PluginGenerationManager(new SemanticVersion("0.1.0"));

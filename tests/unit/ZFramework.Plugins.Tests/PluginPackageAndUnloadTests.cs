@@ -239,6 +239,16 @@ public sealed class PluginPackageAndUnloadTests
             await File.ReadAllTextAsync(
                 System.IO.Path.Combine(staged.Path, "assets", "readme.txt"),
                 TestContext.Current.CancellationToken));
+
+        await Assert.ThrowsAsync<PluginPackageVerificationException>(
+            () => PluginArchiveStager.StageAsync(
+                    valid,
+                    System.IO.Path.Combine(temporary.Path, "limited-stage"),
+                    new PluginEntryId("fixture"),
+                    new PluginGeneration(3),
+                    PluginPackagePolicy.Development with { MaximumExpandedBytes = 4 },
+                    TestContext.Current.CancellationToken)
+                .AsTask());
     }
 
     [Fact]
