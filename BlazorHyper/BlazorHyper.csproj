@@ -6,7 +6,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\BlazorHyper.Client\BlazorHyper.Client.csproj" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+        <ProjectReference Include="..\packages\web\ZFramework.Web\ZFramework.Web.csproj" />
+        <ProjectReference Include="..\packages\zui\Zui.Blazor\Zui.Blazor.csproj" />
     </ItemGroup>
 
 </Project>

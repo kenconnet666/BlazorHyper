@@ -1,7 +1,12 @@
-﻿@page "/"
+@page "/"
+@using Zui.Blazor
 
-<PageTitle>Home</PageTitle>
+<PageTitle>BlazorHyper</PageTitle>
 
-<h1>Hello, world!</h1>
+<ZuiView State="_state" Compose="Compose" />
 
-Welcome to your new app.
+@code {
+    private readonly HomeState _state = new();
+
+    private void Compose(Ui ui) => HomeView.Compose(ui, _state);
+}
