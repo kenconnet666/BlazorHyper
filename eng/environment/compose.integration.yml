@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    pull_policy: missing
+    environment:
+      POSTGRES_DB: blazorhyper_test
+      POSTGRES_USER: blazorhyper
+      POSTGRES_PASSWORD: blazorhyper_test_only
+    ports:
+      - "127.0.0.1:${BLAZORHYPER_POSTGRES_PORT:-55432}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blazorhyper -d blazorhyper_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+      start_period: 3s
+    restart: "no"
+
+  redis:
+    image: redis:8.8.0-trixie
+    pull_policy: missing
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${BLAZORHYPER_REDIS_PORT:-56379}:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+      start_period: 1s
+    restart: "no"

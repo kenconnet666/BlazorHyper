@@ -49,14 +49,18 @@ public sealed class PostgresMigrationTests
         var runner = new PostgresMigrationRunner(dataSource);
         try
         {
-            PostgresMigrationResult first = await runner.ApplyAsync(
+            Task<PostgresMigrationResult> firstApply = runner.ApplyAsync(
+                new PostgresMigrationPlan(pluginId, [migration]),
+                cancellationToken: TestContext.Current.CancellationToken).AsTask();
+            Task<PostgresMigrationResult> secondApply = runner.ApplyAsync(
+                new PostgresMigrationPlan(pluginId, [migration]),
+                cancellationToken: TestContext.Current.CancellationToken).AsTask();
+            PostgresMigrationResult[] concurrent = await Task.WhenAll(firstApply, secondApply);
+            Assert.Equal(1, concurrent.Sum(static result => result.AppliedCount));
+            PostgresMigrationResult repeated = await runner.ApplyAsync(
                 new PostgresMigrationPlan(pluginId, [migration]),
                 cancellationToken: TestContext.Current.CancellationToken);
-            PostgresMigrationResult second = await runner.ApplyAsync(
-                new PostgresMigrationPlan(pluginId, [migration]),
-                cancellationToken: TestContext.Current.CancellationToken);
-            Assert.Equal(1, first.AppliedCount);
-            Assert.Equal(0, second.AppliedCount);
+            Assert.Equal(0, repeated.AppliedCount);
 
             var drifted = new PostgresMigration(
                 migration.Id,

@@ -488,6 +488,11 @@ plugin-store/
 
 ## 9. 阶段 N5：WSL Docker 与真实 Provider 验收
 
+实现基线（2026-08-28）：独立 Debian Docker Compose 与 Windows loopback socat relay 已自动
+编排。Redis 3/3、PostgreSQL 2/2 live tests 无 Skip；覆盖 stream gap clear、真实连接 kill
+恢复、双 coordinator fencing CAS，以及并发 advisory-lock migration apply-once。每次运行按
+Compose project 精确清理，现有 zadmin 资源保持不变。
+
 ### 9.1 当前环境核对
 
 2026-08-28 只读检查结果：

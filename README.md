@@ -39,6 +39,7 @@ Run the repository verification entrypoint:
 ```powershell
 .\eng\verify.ps1
 .\eng\verify.ps1 -Security
+.\eng\verify.ps1 -Providers
 ```
 
 ## Ordinary-C# reactivity
@@ -144,6 +145,11 @@ dotnet test --solution .\BlazorHyper.slnx -c Release --no-progress
 When a variable is absent, the relevant test is reported as skipped, not passed. Npgsql uses one
 thread-safe `NpgsqlDataSource`/pool per configured database, following the official
 [Npgsql data-source guidance](https://www.npgsql.org/doc/basic-usage.html).
+
+On this Windows/WSL environment, the reproducible gate is `.\eng\verify.ps1 -Providers`. It creates
+an isolated Debian Docker Compose project, bridges only the two disposable provider ports through
+temporary Windows loopback relays, runs the live Redis/PostgreSQL projects, and removes its
+containers/network/volumes without touching existing Docker resources.
 
 ## Documentation
 

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [switch]$Security
+    [switch]$Security,
+    [switch]$Providers
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'zui-behaviors.js syntax check failed.' }
     node --check .\packages\web\ZFramework.Web.DevServer\wwwroot\blazorhyper-dev-bootstrap.js
     if ($LASTEXITCODE -ne 0) { throw 'blazorhyper-dev-bootstrap.js syntax check failed.' }
+
+    if ($Providers) {
+        .\eng\environment\run-provider-tests.ps1
+        if ($LASTEXITCODE -ne 0) { throw 'Live provider acceptance failed.' }
+    }
 
     if ($Security) {
         dotnet list $solutionPath package --vulnerable --include-transitive

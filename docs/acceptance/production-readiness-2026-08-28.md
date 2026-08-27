@@ -102,6 +102,20 @@ reports exactly two skips:
 Set those variables to disposable reachable services and rerun `eng/verify.ps1`; do not reinterpret
 the skipped results as live-provider success.
 
+## N5 follow-up: live provider acceptance
+
+The earlier environment boundary was closed on 2026-08-28 with an isolated Debian WSL Docker
+Compose project and temporary Windows loopback relays:
+
+- Redis: 3 passed, 0 failed, 0 skipped. Evidence covers Pub/Sub, stream replay and forced gap clear,
+  Near Cache reconnect, two-coordinator fencing CAS, Abort evidence, and recovery after CLIENT KILL.
+- PostgreSQL: 2 passed, 0 failed, 0 skipped. Evidence covers concurrent advisory-lock apply-once,
+  repeat no-op, checksum drift rejection, and destructive authority gates.
+
+Every BlazorHyper container, network, volume, relay, and captured failure log was removed after
+acceptance. The pre-existing zadmin PostgreSQL/Redis/Silo containers remained healthy and unchanged.
+Use `eng/verify.ps1 -Providers` to repeat this gate.
+
 ## Deliberate boundaries and follow-on work
 
 - .NET 11 is preview in this environment. Re-run package validation, publish, trimming, browser,
