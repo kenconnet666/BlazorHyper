@@ -4,12 +4,58 @@ using Microsoft.Extensions.Hosting;
 using Xunit;
 using ZFramework.Abstractions;
 using ZFramework.DevReflection;
+using ZFramework.DevTools;
+using ZFramework.Observability;
 using ZFramework.Plugins;
+using ZFramework.Web;
+using Zui.Blazor;
 
 namespace ZFramework.Mcp.Tests;
 
 public sealed class McpRegistrationTests
 {
+    [Fact]
+    public async Task Runtime_diagnostics_publish_system_observations_and_actions()
+    {
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        builder.Services.AddZFrameworkWeb(new SemanticVersion("0.1.0"));
+        builder.Services.AddZuiRuntime();
+        builder.Services.AddBlazorHyperRuntimeDiagnostics();
+        IHost host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            ControlPlaneCatalogService catalog =
+                host.Services.GetRequiredService<ControlPlaneCatalogService>();
+            Assert.Equal(3, catalog.GetObservationCatalog().Count);
+            Assert.Single(catalog.GetActionCatalog());
+
+            ObservationEnvelope runtime = await host.Services
+                .GetRequiredService<ObservationService>()
+                .ReadAsync(
+                    new ControlPlaneId("system.runtime"),
+                    null,
+                    new ControlPlaneCaller("test", new HashSet<string> { "read" }, true),
+                    TestContext.Current.CancellationToken);
+            Assert.Equal("Active", runtime.Data!["hostStatus"]!.GetValue<string>());
+
+            ActionResult flushed = await host.Services
+                .GetRequiredService<ActionService>()
+                .InvokeAsync(
+                    new ControlPlaneId("system.reactive.flush"),
+                    null,
+                    new ControlPlaneCaller("test", new HashSet<string> { "write" }, true),
+                    new ActionInvocationOptions(DryRun: true),
+                    TestContext.Current.CancellationToken);
+            Assert.True(flushed.Data!["dryRun"]!.GetValue<bool>());
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+            await ((IAsyncDisposable)host).DisposeAsync();
+        }
+    }
+
     [Fact]
     public void Http_transport_is_development_gated_and_reflection_is_conditionally_registered()
     {

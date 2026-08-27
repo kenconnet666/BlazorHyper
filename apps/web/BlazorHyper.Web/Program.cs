@@ -3,6 +3,7 @@ using BlazorHyper.Web.Components;
 using BlazorHyper.Web.Hosting;
 using ZFramework.Abstractions;
 using ZFramework.DevReflection;
+using ZFramework.DevTools;
 using ZFramework.Mcp;
 using ZFramework.Observability;
 using ZFramework.Web;
@@ -49,6 +50,7 @@ builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationStateProvider, SamplePluginAuthenticationStateProvider>();
+builder.Services.AddBlazorHyperRuntimeDiagnostics();
 
 if (builder.Environment.IsDevelopment())
 {

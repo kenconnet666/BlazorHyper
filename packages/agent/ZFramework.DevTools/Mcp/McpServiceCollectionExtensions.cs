@@ -19,6 +19,7 @@ public static class McpServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddZFrameworkObservability();
+        services.AddHttpContextAccessor();
         services.AddSingleton(options ?? McpControlPlaneOptions.DevelopmentTrustedLocal);
         IMcpServerBuilder mcp = services.AddMcpServer()
             .WithStdioServerTransport()
@@ -50,6 +51,7 @@ public static class McpServiceCollectionExtensions
         }
 
         services.AddZFrameworkObservability();
+        services.AddHttpContextAccessor();
         services.AddSingleton(options ?? McpControlPlaneOptions.DevelopmentTrustedLocal);
         IMcpServerBuilder mcp = services.AddMcpServer()
             .WithHttpTransport(http =>

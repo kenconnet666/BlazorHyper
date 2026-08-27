@@ -14,6 +14,7 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
     private ReactiveReaction? _renderReaction;
     private ReactiveObject? _attachedState;
     private IDisposable? _metadataSubscription;
+    private IDisposable? _diagnosticsSubscription;
 
     [Inject]
     public CssRegistry CssRegistry { get; set; } = null!;
@@ -29,6 +30,9 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
 
     [Inject]
     public ZBehaviorRegistry BehaviorRegistry { get; set; } = null!;
+
+    [Inject]
+    public ZuiDiagnosticsRegistry DiagnosticsRegistry { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public Action<Ui> Compose { get; set; } = null!;
@@ -49,6 +53,10 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
             BehaviorRegistry,
             DispatchAsync,
             Options);
+        _diagnosticsSubscription = DiagnosticsRegistry.Register(
+            _session.Id,
+            CssRegistry,
+            ReactiveRuntime);
         _renderReaction = ReactiveRuntime.CreateReaction(
             $"view:{_session.Id}",
             () => new ValueTask(InvokeAsync(StateHasChanged)),
@@ -134,6 +142,8 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _diagnosticsSubscription?.Dispose();
+        _diagnosticsSubscription = null;
         _attachedState?.Detach(ReactiveRuntime);
         _attachedState = null;
         _renderReaction?.Dispose();

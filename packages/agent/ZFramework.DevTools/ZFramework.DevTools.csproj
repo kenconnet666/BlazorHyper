@@ -8,6 +8,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <ProjectReference Include="..\ZFramework.Observability\ZFramework.Observability.csproj" />
+    <ProjectReference Include="..\..\web\ZFramework.Web\ZFramework.Web.csproj" />
+    <ProjectReference Include="..\..\web\ZFramework.Web.DevServer\ZFramework.Web.DevServer.csproj" />
+    <ProjectReference Include="..\..\..\ui\Zui\Zui.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

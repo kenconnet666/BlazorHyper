@@ -70,11 +70,17 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
             return;
         }
 
-        builder.OpenComponent<ZuiView>(0);
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "data-plugin-entry", _session.Owner.EntryId.Value);
+        builder.AddAttribute(2, "data-plugin-generation", _session.Owner.Generation.Value);
+        builder.AddAttribute(3, "data-plugin-route", _session.RouteId.Value);
+        builder.OpenComponent<ZuiView>(4);
         builder.SetKey(_session.Owner.ToString());
-        builder.AddAttribute(1, nameof(ZuiView.Compose), (Action<Ui>)_session.Page.Compose);
-        builder.AddAttribute(2, nameof(ZuiView.State), _session.Page.State);
+        builder.AddAttribute(5, nameof(ZuiView.Compose), (Action<Ui>)_session.Page.Compose);
+        builder.AddAttribute(6, nameof(ZuiView.State), _session.Page.State);
+        builder.AddAttribute(7, nameof(ZuiView.Options), _session.RenderOptions);
         builder.CloseComponent();
+        builder.CloseElement();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -203,7 +209,13 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
             registration.Value.Descriptor.Id,
             match.Values,
             page,
-            lease);
+            lease,
+            ZuiRenderOptions.Development with
+            {
+                PluginEntry = registration.Owner.EntryId.Value,
+                PluginGeneration = registration.Owner.Generation.Value,
+                Page = registration.Value.Descriptor.Id.Value
+            });
         if (_session is not null)
         {
             _retired.Add(_session);
@@ -282,7 +294,8 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
         PluginRouteId RouteId,
         IReadOnlyDictionary<string, string> RouteValues,
         PluginPage Page,
-        PluginGenerationLease Lease) : IAsyncDisposable
+        PluginGenerationLease Lease,
+        ZuiRenderOptions RenderOptions) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {

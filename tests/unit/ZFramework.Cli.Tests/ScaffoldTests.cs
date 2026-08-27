@@ -7,6 +7,31 @@ namespace ZFramework.Cli.Tests;
 public sealed class ScaffoldTests
 {
     [Fact]
+    public async Task Stdio_proxy_forwards_json_rpc_to_the_running_loopback_host()
+    {
+        const string request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
+        const string response = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[]}}";
+        var handler = new RecordingHandler(response);
+        using var client = new HttpClient(handler);
+        var output = new StringWriter();
+        var proxy = new McpStdioProxy(client);
+
+        await proxy.RunAsync(
+            new StringReader(request + Environment.NewLine),
+            output,
+            new Uri("http://127.0.0.1:5076/mcp"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(request, handler.RequestBody);
+        Assert.Equal(response, output.ToString().Trim());
+        await Assert.ThrowsAsync<ArgumentException>(() => proxy.RunAsync(
+            TextReader.Null,
+            TextWriter.Null,
+            new Uri("https://example.com/mcp"),
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task App_and_plugin_templates_build_against_the_current_framework()
     {
         await using var temporary = new TemporaryDirectory();
@@ -159,6 +184,25 @@ public sealed class ScaffoldTests
     }
 
     private sealed record BuildResult(int ExitCode, string Log);
+
+    private sealed class RecordingHandler(string response) : HttpMessageHandler
+    {
+        public string? RequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"event: message\ndata: {response}\n\n",
+                    System.Text.Encoding.UTF8,
+                    "text/event-stream")
+            };
+        }
+    }
 
     private static string FindRepositoryRoot()
     {

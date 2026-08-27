@@ -163,7 +163,9 @@ public sealed class ElementBuilder : Ui
             var owner = new CssSourceOwner(
                 Scope: Session.Id,
                 Callsite: cssCallsite.StableId,
-                Page: _elementCallsite.Member);
+                PluginEntry: Session.Options.PluginEntry,
+                PluginGeneration: Session.Options.PluginGeneration,
+                Page: Session.Options.Page ?? _elementCallsite.Member);
             cssBinding = Session.SetCss(
                 ParentNode,
                 _css.Build(owner, Session.Options.Css));

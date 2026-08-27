@@ -1,8 +1,11 @@
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ZFramework.Abstractions;
 
 namespace ZFramework.Observability;
 
+[JsonConverter(typeof(ControlPlaneIdJsonConverter))]
 public readonly record struct ControlPlaneId
 {
     public ControlPlaneId(string value)
@@ -12,6 +15,20 @@ public readonly record struct ControlPlaneId
 
     public string Value { get; }
     public override string ToString() => Value;
+}
+
+public sealed class ControlPlaneIdJsonConverter : JsonConverter<ControlPlaneId>
+{
+    public override ControlPlaneId Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options) =>
+        new(reader.GetString() ?? throw new JsonException("Control-plane ID cannot be null."));
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        ControlPlaneId value,
+        JsonSerializerOptions options) => writer.WriteStringValue(value.Value);
 }
 
 public enum DataClassification
@@ -74,12 +91,12 @@ public sealed record ActionRegistration(
 
 public sealed record ObservationContext(
     string CorrelationId,
-    PluginOwner Owner,
+    PluginOwner? Owner,
     CancellationToken CancellationToken);
 
 public sealed record ActionContext(
     string CorrelationId,
-    PluginOwner Owner,
+    PluginOwner? Owner,
     bool DryRun,
     CancellationToken CancellationToken);
 

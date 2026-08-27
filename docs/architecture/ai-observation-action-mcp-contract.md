@@ -4,6 +4,16 @@
 > 版本：0.1  
 > 适用范围：`ZFramework.Observability`，以及 `ZFramework.DevTools` 程序集中的 `ZFramework.DevReflection`、`ZFramework.Mcp` 命名空间
 
+实现补充（2026-08-28）：统一控制面同时接受 system-owned 与 plugin-owned registration。
+system registration 的 Owner 为 null，不获取 plugin lease；plugin registration 仍绑定精确
+generation 并在调用期间持有 Resource/API lease。两类 registration 共享 ID 唯一性、scope、
+approval、timeout、JSON budget、redaction、audit 和 Timeline。
+
+内建 system.runtime、system.routes、system.zui、Development-only system.reload 直接适配
+PluginGenerationManager、PluginHostState、ZuiDiagnosticsRegistry、ZBehaviorRegistry 和
+PluginDevelopmentCoordinator 的 Snapshot API。STDIO MCP 是当前 Host `/mcp` 的 loopback
+薄代理，不再创建第二个空 PluginGenerationManager。
+
 ## 1. 统一控制面
 
 MCP、内置 DevTools、CLI 和测试只能消费同一组 transport-neutral registry/snapshot；禁止各自通过反射拼装第二份运行时事实。

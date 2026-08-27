@@ -7,7 +7,10 @@ namespace Zui.Blazor;
 public sealed record ZuiRenderOptions(
     bool IncludeDiagnosticMarkers,
     CssBuildOptions Css,
-    string? StyleNonce = null)
+    string? StyleNonce = null,
+    string? PluginEntry = null,
+    long? PluginGeneration = null,
+    string? Page = null)
 {
     public static ZuiRenderOptions Development { get; } =
         new(true, CssBuildOptions.Default);

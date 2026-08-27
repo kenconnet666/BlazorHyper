@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddScoped<CssRegistry>();
         services.TryAddScoped<ReactiveRuntime>();
+        services.TryAddSingleton<ZuiDiagnosticsRegistry>();
         services.TryAddSingleton<ZBehaviorRegistry>();
         services.TryAddScoped<ICssBrowserBridge, CssBrowserBridge>();
         services.TryAddScoped<IBehaviorBrowserBridge, BehaviorBrowserBridge>();

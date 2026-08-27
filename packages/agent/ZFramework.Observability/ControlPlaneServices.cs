@@ -6,44 +6,78 @@ using ZFramework.Plugins;
 
 namespace ZFramework.Observability;
 
-public sealed class ObservationService(
-    PluginGenerationManager generations,
-    TimelineStore timeline)
+public sealed class ObservationService
 {
+    private readonly PluginGenerationManager _generations;
+    private readonly TimelineStore _timeline;
+    private readonly SystemControlPlaneRegistry _system;
+
+    public ObservationService(
+        PluginGenerationManager generations,
+        TimelineStore timeline,
+        SystemControlPlaneRegistry? system = null)
+    {
+        _generations = generations;
+        _timeline = timeline;
+        _system = system ?? new SystemControlPlaneRegistry();
+    }
+
     public async ValueTask<ObservationEnvelope> ReadAsync(
         ControlPlaneId id,
         JsonNode? request,
         ControlPlaneCaller caller,
         CancellationToken cancellationToken = default)
     {
-        PluginRuntimeSnapshot snapshot = generations.Current;
-        PluginContribution<ObservationRegistration> contribution = Single(
-            snapshot.Contributions.Get<ObservationRegistration>(ControlPlaneCatalogs.Observations),
-            id);
-        ObservationDescriptor descriptor = contribution.Value.Descriptor;
+        PluginRuntimeSnapshot snapshot = _generations.Current;
+        PluginContribution<ObservationRegistration>? contribution = snapshot.Contributions
+            .Get<ObservationRegistration>(ControlPlaneCatalogs.Observations)
+            .SingleOrDefault(item => item.Value.Descriptor.Id == id);
+        bool hasSystem = _system.TryGetObservation(id, out ObservationRegistration? system);
+        if (contribution is not null && hasSystem)
+        {
+            throw new InvalidOperationException($"Observation '{id}' is registered by both system and plugin.");
+        }
+        ObservationRegistration registration = contribution?.Value ?? system ??
+            throw new KeyNotFoundException($"Observation '{id}' is not registered.");
+        PluginOwner? owner = contribution?.Owner;
+        ObservationDescriptor descriptor = registration.Descriptor;
         EnsureScope(caller, descriptor.RequiredScope);
         string correlation = Guid.NewGuid().ToString("n");
-        timeline.Add("observation", "start", correlation, snapshot.Revision, contribution.Owner);
+        _timeline.Add("observation", "start", correlation, snapshot.Revision, owner);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(descriptor.Timeout);
-        if (!snapshot.Fibers.TryGetValue(contribution.Owner.EntryId, out PluginFiber? fiber))
+        PluginGenerationLease? lease = null;
+        if (owner is not null)
         {
-            throw new InvalidOperationException("Observation owner is not active.");
+            if (!snapshot.Fibers.TryGetValue(owner.EntryId, out PluginFiber? fiber))
+            {
+                throw new InvalidOperationException("Observation owner is not active.");
+            }
+            lease = fiber.Leases.Acquire(
+                PluginLeaseKind.Resource,
+                correlation,
+                descriptor.Id.Value);
         }
-
-        await using PluginGenerationLease lease = fiber.Leases.Acquire(
-            PluginLeaseKind.Resource,
-            correlation,
-            descriptor.Id.Value);
-        JsonNode? response = await contribution.Value.Read(
-            request?.DeepClone(),
-            new ObservationContext(correlation, contribution.Owner, timeout.Token));
+        JsonNode? response;
+        try
+        {
+            response = await registration.Read(
+                request?.DeepClone(),
+                new ObservationContext(correlation, owner, timeout.Token));
+        }
+        finally
+        {
+            if (lease is not null)
+            {
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
+        }
         (JsonNode? redacted, int removed) = JsonRedactor.Redact(response);
         (JsonNode? bounded, bool truncated) = JsonBudget.Apply(
             redacted,
             descriptor.MaximumResponseBytes);
-        timeline.Add("observation", "complete", correlation, snapshot.Revision, contribution.Owner);
+        _timeline.Add("observation", "complete", correlation, snapshot.Revision, owner);
         return Envelope(
             snapshot,
             bounded,
@@ -51,11 +85,6 @@ public sealed class ObservationService(
             new RedactionSummary(removed, descriptor.Classification),
             correlation);
     }
-
-    private static PluginContribution<ObservationRegistration> Single(
-        IReadOnlyList<PluginContribution<ObservationRegistration>> registrations,
-        ControlPlaneId id) => registrations.SingleOrDefault(item => item.Value.Descriptor.Id == id) ??
-                              throw new KeyNotFoundException($"Observation '{id}' is not registered.");
 
     internal static ObservationEnvelope Envelope(
         PluginRuntimeSnapshot snapshot,
@@ -92,7 +121,7 @@ public sealed record ActionInvocationOptions(
 public sealed record ActionResult(
     JsonNode? Data,
     string CorrelationId,
-    PluginOwner Owner,
+    PluginOwner? Owner,
     bool FromIdempotencyCache,
     DateTimeOffset CompletedAt);
 
@@ -101,16 +130,19 @@ public sealed class ActionService
     private readonly PluginGenerationManager _generations;
     private readonly TimelineStore _timeline;
     private readonly AuditStore _audit;
+    private readonly SystemControlPlaneRegistry _system;
     private readonly ConcurrentDictionary<string, CacheEntry> _idempotency = new(StringComparer.Ordinal);
 
     public ActionService(
         PluginGenerationManager generations,
         TimelineStore timeline,
-        AuditStore audit)
+        AuditStore audit,
+        SystemControlPlaneRegistry? system = null)
     {
         _generations = generations;
         _timeline = timeline;
         _audit = audit;
+        _system = system ?? new SystemControlPlaneRegistry();
     }
 
     public async ValueTask<ActionResult> InvokeAsync(
@@ -122,11 +154,18 @@ public sealed class ActionService
     {
         ActionInvocationOptions invocation = options ?? new ActionInvocationOptions();
         PluginRuntimeSnapshot snapshot = _generations.Current;
-        PluginContribution<ActionRegistration> contribution = snapshot.Contributions
+        PluginContribution<ActionRegistration>? contribution = snapshot.Contributions
             .Get<ActionRegistration>(ControlPlaneCatalogs.Actions)
-            .SingleOrDefault(item => item.Value.Descriptor.Id == id) ??
+            .SingleOrDefault(item => item.Value.Descriptor.Id == id);
+        bool hasSystem = _system.TryGetAction(id, out ActionRegistration? system);
+        if (contribution is not null && hasSystem)
+        {
+            throw new InvalidOperationException($"Action '{id}' is registered by both system and plugin.");
+        }
+        ActionRegistration registration = contribution?.Value ?? system ??
             throw new KeyNotFoundException($"Action '{id}' is not registered.");
-        ActionDescriptor descriptor = contribution.Value.Descriptor;
+        PluginOwner? owner = contribution?.Owner;
+        ActionDescriptor descriptor = registration.Descriptor;
         string policyCorrelation = Guid.NewGuid().ToString("n");
         try
         {
@@ -159,7 +198,7 @@ public sealed class ActionService
                 "denied",
                 policyCorrelation,
                 snapshot.Revision,
-                contribution.Owner);
+                owner);
             throw;
         }
 
@@ -173,28 +212,42 @@ public sealed class ActionService
         }
 
         string correlation = Guid.NewGuid().ToString("n");
-        _timeline.Add("action", "start", correlation, snapshot.Revision, contribution.Owner);
+        _timeline.Add("action", "start", correlation, snapshot.Revision, owner);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(descriptor.Timeout);
         try
         {
-            if (!snapshot.Fibers.TryGetValue(contribution.Owner.EntryId, out PluginFiber? fiber))
+            PluginGenerationLease? lease = null;
+            if (owner is not null)
             {
-                throw new InvalidOperationException("Action owner is not active.");
+                if (!snapshot.Fibers.TryGetValue(owner.EntryId, out PluginFiber? fiber))
+                {
+                    throw new InvalidOperationException("Action owner is not active.");
+                }
+                lease = fiber.Leases.Acquire(
+                    PluginLeaseKind.ApiRequest,
+                    correlation,
+                    descriptor.Id.Value);
             }
-
-            await using PluginGenerationLease lease = fiber.Leases.Acquire(
-                PluginLeaseKind.ApiRequest,
-                correlation,
-                descriptor.Id.Value);
-            JsonNode? response = await contribution.Value.Execute(
-                request?.DeepClone(),
-                new ActionContext(correlation, contribution.Owner, invocation.DryRun, timeout.Token));
+            JsonNode? response;
+            try
+            {
+                response = await registration.Execute(
+                    request?.DeepClone(),
+                    new ActionContext(correlation, owner, invocation.DryRun, timeout.Token));
+            }
+            finally
+            {
+                if (lease is not null)
+                {
+                    await lease.DisposeAsync().ConfigureAwait(false);
+                }
+            }
             (JsonNode? redacted, _) = JsonRedactor.Redact(response);
             var result = new ActionResult(
                 redacted,
                 correlation,
-                contribution.Owner,
+                owner,
                 false,
                 DateTimeOffset.UtcNow);
             if (cacheKey is not null)
@@ -214,13 +267,13 @@ public sealed class ActionService
             }
 
             _audit.Add(caller.Subject, id.Value, descriptor.Risk, correlation, true, null);
-            _timeline.Add("action", "complete", correlation, snapshot.Revision, contribution.Owner);
+            _timeline.Add("action", "complete", correlation, snapshot.Revision, owner);
             return result;
         }
         catch (Exception exception)
         {
             _audit.Add(caller.Subject, id.Value, descriptor.Risk, correlation, false, exception.GetType().Name);
-            _timeline.Add("action", "failed", correlation, snapshot.Revision, contribution.Owner);
+            _timeline.Add("action", "failed", correlation, snapshot.Revision, owner);
             throw;
         }
     }

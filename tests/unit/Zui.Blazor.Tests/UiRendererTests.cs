@@ -120,6 +120,21 @@ public sealed class UiRendererTests
     }
 
     [Fact]
+    public async Task Active_views_publish_css_and_reactive_diagnostics_by_session()
+    {
+        await using TestHost host = CreateHost();
+        var state = new RenderState { Width = 24 };
+        _ = await host.RenderAsync(
+            state,
+            ui => ui.DIV(node => node.Css(css => css.Width.Px(() => state.Width))));
+
+        ZuiSessionDiagnostics session = Assert.Single(host.Diagnostics.Snapshot().Sessions);
+        Assert.Single(session.Css.Templates);
+        Assert.NotEmpty(session.Reactive.Reactions);
+        Assert.Null(session.Reactive.LastDispatchError);
+    }
+
+    [Fact]
     public async Task Ordinary_property_change_updates_markup_without_rule_growth()
     {
         await using TestHost host = CreateHost();
@@ -319,6 +334,7 @@ public sealed class UiRendererTests
             IServiceProvider services = _scope.ServiceProvider;
             Runtime = services.GetRequiredService<ReactiveRuntime>();
             CssRegistry = services.GetRequiredService<CssRegistry>();
+            Diagnostics = services.GetRequiredService<ZuiDiagnosticsRegistry>();
             BrowserBridge = services.GetRequiredService<RecordingCssBrowserBridge>();
             _renderer = new HtmlRenderer(
                 services,
@@ -327,6 +343,7 @@ public sealed class UiRendererTests
 
         public ReactiveRuntime Runtime { get; }
         public CssRegistry CssRegistry { get; }
+        public ZuiDiagnosticsRegistry Diagnostics { get; }
         public RecordingCssBrowserBridge BrowserBridge { get; }
 
         public Task<HtmlRootComponent> RenderAsync(

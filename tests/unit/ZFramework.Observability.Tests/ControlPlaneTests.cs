@@ -10,6 +10,75 @@ namespace ZFramework.Observability.Tests;
 public sealed class ControlPlaneTests
 {
     [Fact]
+    public async Task System_registrations_share_catalog_policy_budget_audit_and_timeline()
+    {
+        await using var manager = new PluginGenerationManager(new SemanticVersion("0.1.0"));
+        var system = new SystemControlPlaneRegistry();
+        using IDisposable observation = system.RegisterObservation(
+            new ObservationRegistration(
+                new ObservationDescriptor(
+                    new ControlPlaneId("system.test.summary"),
+                    "System summary",
+                    "1",
+                    DataClassification.Confidential,
+                    TimeSpan.FromSeconds(2),
+                    16 * 1024,
+                    "read"),
+                static (_, context) =>
+                {
+                    Assert.Null(context.Owner);
+                    return ValueTask.FromResult<JsonNode?>(new JsonObject
+                    {
+                        ["status"] = "healthy",
+                        ["password"] = "hidden"
+                    });
+                }));
+        int counter = 0;
+        using IDisposable action = system.RegisterAction(
+            new ActionRegistration(
+                new ActionDescriptor(
+                    new ControlPlaneId("system.test.increment"),
+                    "Increment",
+                    "1",
+                    ActionRisk.Stateful,
+                    new HashSet<string> { "write" },
+                    RequiresApproval: true,
+                    SupportsDryRun: true,
+                    TimeSpan.FromSeconds(2),
+                    "test"),
+                (request, context) =>
+                {
+                    Assert.Null(context.Owner);
+                    if (!context.DryRun) counter += request?.GetValue<int>() ?? 0;
+                    return ValueTask.FromResult<JsonNode?>(JsonValue.Create(counter));
+                }));
+        var timeline = new TimelineStore();
+        var audit = new AuditStore();
+        var observations = new ObservationService(manager, timeline, system);
+        var actions = new ActionService(manager, timeline, audit, system);
+        var catalog = new ControlPlaneCatalogService(manager, system);
+
+        ObservationEnvelope observed = await observations.ReadAsync(
+            new ControlPlaneId("system.test.summary"),
+            null,
+            new ControlPlaneCaller("tester", new HashSet<string> { "read" }, true),
+            TestContext.Current.CancellationToken);
+        ActionResult invoked = await actions.InvokeAsync(
+            new ControlPlaneId("system.test.increment"),
+            JsonValue.Create(3),
+            new ControlPlaneCaller("tester", new HashSet<string> { "write" }, true),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal("[REDACTED]", observed.Data!["password"]!.GetValue<string>());
+        Assert.Equal(3, invoked.Data!.GetValue<int>());
+        Assert.Null(invoked.Owner);
+        Assert.Null(Assert.Single(catalog.GetObservationCatalog()).Owner);
+        Assert.Null(Assert.Single(catalog.GetActionCatalog()).Owner);
+        Assert.Equal(4, timeline.Query().Count);
+        Assert.Single(audit.Snapshot());
+    }
+
+    [Fact]
     public async Task Observation_uses_one_snapshot_redacts_secrets_and_holds_owner_lease()
     {
         await using var manager = new PluginGenerationManager(new SemanticVersion("0.1.0"));

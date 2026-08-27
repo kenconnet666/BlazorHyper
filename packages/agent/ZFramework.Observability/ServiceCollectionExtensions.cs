@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(_ => new TimelineStore(timelineCapacity));
         services.TryAddSingleton(_ => new AuditStore(auditCapacity));
+        services.TryAddSingleton<SystemControlPlaneRegistry>();
         services.TryAddSingleton<ObservationService>();
         services.TryAddSingleton<ActionService>();
         services.TryAddSingleton<ControlPlaneCatalogService>();

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Server;
 using ZFramework.Observability;
 
@@ -15,22 +16,22 @@ public sealed class McpControlPlaneTools
         catalog.GetSystemSummary();
 
     [McpServerTool(Name = "observation_list", ReadOnly = true, Idempotent = true)]
-    [Description("Lists plugin-owned read-only observations available in the active snapshot.")]
+    [Description("Lists system-owned and plugin-owned read-only observations in the active snapshot.")]
     public static IReadOnlyList<ControlPlaneCatalogEntry> ListObservations(
         ControlPlaneCatalogService catalog) => catalog.GetObservationCatalog();
 
     [McpServerTool(Name = "observation_read", ReadOnly = true)]
-    [Description("Reads one registered observation by stable ID using the active generation snapshot.")]
+    [Description("Reads one system or plugin observation by stable ID using the active generation snapshot.")]
     public static ValueTask<ObservationEnvelope> ReadObservation(
         string id,
         JsonNode? request,
         ObservationService observations,
         McpControlPlaneOptions options,
-        ClaimsPrincipal? principal,
+        IHttpContextAccessor httpContextAccessor,
         CancellationToken cancellationToken) => observations.ReadAsync(
         new ControlPlaneId(id),
         request,
-        CreateCaller(principal, options),
+            CreateCaller(httpContextAccessor.HttpContext?.User, options),
         cancellationToken);
 
     [McpServerTool(Name = "action_list", ReadOnly = true, Idempotent = true)]
@@ -47,11 +48,11 @@ public sealed class McpControlPlaneTools
         string? idempotencyKey,
         ActionService actions,
         McpControlPlaneOptions options,
-        ClaimsPrincipal? principal,
+        IHttpContextAccessor httpContextAccessor,
         CancellationToken cancellationToken) => actions.InvokeAsync(
         new ControlPlaneId(id),
         request,
-        CreateCaller(principal, options),
+            CreateCaller(httpContextAccessor.HttpContext?.User, options),
         new ActionInvocationOptions(dryRun, idempotencyKey),
         cancellationToken);
 

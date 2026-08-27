@@ -35,7 +35,7 @@ public static class ZCommand
                 "view" => await ViewAsync(args[1..], output, cancellationToken),
                 "component" => await ComponentAsync(args[1..], output, cancellationToken),
                 "dev" => await DevAsync(args[1..], cancellationToken),
-                "mcp" => await McpAsync(args[1..], cancellationToken),
+                "mcp" => await McpAsync(args[1..], output, cancellationToken),
                 _ => throw new ArgumentException($"Unknown command '{args[0]}'.")
             };
         }
@@ -196,27 +196,30 @@ public static class ZCommand
         return result.ExitCode;
     }
 
-    private static async Task<int> McpAsync(string[] args, CancellationToken cancellationToken)
+    private static async Task<int> McpAsync(
+        string[] args,
+        TextWriter output,
+        CancellationToken cancellationToken)
     {
         if (args.Length < 2 || args[0] != "serve" || GetOption(args, "--transport") != "stdio")
         {
-            throw new ArgumentException("Usage: z mcp serve --transport stdio [--reflection off|inspect|invoke]");
+            throw new ArgumentException(
+                "Usage: z mcp serve --transport stdio [--connect http://127.0.0.1:5076/mcp]");
         }
 
-        DevReflectionMode mode = Enum.Parse<DevReflectionMode>(GetOption(args, "--reflection") ?? "off", true);
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
-        builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-        builder.Services.AddSingleton(new PluginGenerationManager(new SemanticVersion("0.1.0")));
-        builder.Services.AddBlazorHyperMcpStdio(
-            reflection: new DevReflectionOptions(
-                mode,
-                DevReflectionApprovalPolicy.TrustedLocal,
-                true,
-                true,
-                TimeSpan.FromMinutes(10),
-                TimeSpan.FromSeconds(30),
-                1024 * 1024));
-        await builder.Build().RunAsync(cancellationToken);
+        string endpointValue = GetOption(args, "--connect") ??
+                               Environment.GetEnvironmentVariable("BLAZORHYPER_MCP_URL") ??
+                               "http://127.0.0.1:5076/mcp";
+        if (!Uri.TryCreate(endpointValue, UriKind.Absolute, out Uri? endpoint))
+        {
+            throw new ArgumentException($"Invalid MCP endpoint '{endpointValue}'.");
+        }
+        using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        await new McpStdioProxy(http).RunAsync(
+            Console.In,
+            output,
+            endpoint,
+            cancellationToken);
         return 0;
     }
 
@@ -265,7 +268,7 @@ public static class ZCommand
         z view new <Name> [--output FILE]
         z component new <Name> [--output FILE]
         z dev --project PATH [--reflection off|inspect|invoke]
-        z mcp serve --transport stdio [--reflection off|inspect|invoke]
+        z mcp serve --transport stdio [--connect http://127.0.0.1:5076/mcp]
         """;
 
     private sealed record ProcessResult(int ExitCode, string Output);
