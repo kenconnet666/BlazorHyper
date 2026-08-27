@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$Security,
-    [switch]$Providers
+    [switch]$Providers,
+    [switch]$Performance
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +26,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'zui-behaviors.js syntax check failed.' }
     node --check .\packages\web\ZFramework.Web.DevServer\wwwroot\blazorhyper-dev-bootstrap.js
     if ($LASTEXITCODE -ne 0) { throw 'blazorhyper-dev-bootstrap.js syntax check failed.' }
+
+    if ($Performance) {
+        .\eng\performance\run-baseline.ps1 -NoBuild
+        if ($LASTEXITCODE -ne 0) { throw 'Performance baseline failed.' }
+    }
 
     if ($Providers) {
         .\eng\environment\run-provider-tests.ps1

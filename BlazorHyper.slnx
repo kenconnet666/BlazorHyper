@@ -27,6 +27,7 @@
     <Project Path="plugins/Approval/ZFramework.Sample.Approval/ZFramework.Sample.Approval.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/performance/BlazorHyper.Performance/BlazorHyper.Performance.csproj" />
     <Project Path="tests/integration/ZFramework.Redis.Tests/ZFramework.Redis.Tests.csproj" />
     <Project Path="tests/integration/ZFramework.Postgres.Tests/ZFramework.Postgres.Tests.csproj" />
     <Project Path="tests/integration/ZFramework.Sample.VerticalSlice.Tests/ZFramework.Sample.VerticalSlice.Tests.csproj" />

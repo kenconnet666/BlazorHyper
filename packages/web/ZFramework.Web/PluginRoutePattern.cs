@@ -21,6 +21,13 @@ public sealed class PluginRoutePattern
     public string Signature { get; }
     public int Specificity { get; }
 
+    internal string? LiteralLookupKey => _segments.All(static segment => segment.Kind == SegmentKind.Literal)
+        ? JoinLookupSegments(_segments.Select(static segment => segment.Value))
+        : null;
+
+    internal static string CreateLiteralLookupKey(string path) =>
+        JoinLookupSegments(Split(NormalizePath(path)).Select(Uri.UnescapeDataString));
+
     public bool TryMatch(string path, out IReadOnlyDictionary<string, string> values)
     {
         string[] actual = Split(NormalizePath(path));
@@ -145,6 +152,9 @@ public sealed class PluginRoutePattern
 
     private static string[] Split(string path) =>
         path == "/" ? [] : path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+    private static string JoinLookupSegments(IEnumerable<string> segments) =>
+        string.Join('\u001f', segments);
 
     private static bool IsParameterName(string value) =>
         value.Length is > 0 and <= 80 &&

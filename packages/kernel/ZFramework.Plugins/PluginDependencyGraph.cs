@@ -70,6 +70,14 @@ public sealed class PluginDependencyGraph
             static entry => entry.EntryId,
             static _ => new List<PluginPendingReason>());
         var edges = new List<PluginGraphEdge>();
+        IReadOnlyDictionary<PluginId, PluginProfileEntry[]> pluginProviders = enabled
+            .GroupBy(static entry => entry.Manifest.Id)
+            .ToDictionary(static group => group.Key, static group => group.ToArray());
+        IReadOnlyDictionary<CapabilityId, PluginProfileEntry[]> capabilityProviders = enabled
+            .SelectMany(static entry => entry.Manifest.Provides.Select(capability =>
+                new KeyValuePair<CapabilityId, PluginProfileEntry>(capability.Id, entry)))
+            .GroupBy(static pair => pair.Key, static pair => pair.Value)
+            .ToDictionary(static group => group.Key, static group => group.ToArray());
 
         foreach (PluginProfileEntry consumer in enabled)
         {
@@ -80,9 +88,9 @@ public sealed class PluginDependencyGraph
                     continue;
                 }
 
-                PluginProfileEntry[] providers = enabled
+                PluginProfileEntry[] providers = pluginProviders
+                    .GetValueOrDefault(dependency.PluginId, [])
                     .Where(candidate =>
-                        candidate.Manifest.Id == dependency.PluginId &&
                         dependency.Version.Satisfies(candidate.Manifest.Version) &&
                         (dependency.EntryId is null || candidate.EntryId == dependency.EntryId.Value))
                     .ToArray();
@@ -112,10 +120,8 @@ public sealed class PluginDependencyGraph
 
             foreach (CapabilityRequirement requirement in consumer.Manifest.Requires)
             {
-                PluginProfileEntry[] providers = enabled
-                    .Where(candidate => candidate.Manifest.Provides.Any(
-                        declaration => declaration.Id == requirement.Id))
-                    .ToArray();
+                PluginProfileEntry[] providers = capabilityProviders
+                    .GetValueOrDefault(requirement.Id, []);
                 bool required = requirement.Kind == CapabilityRequirementKind.Required;
                 if (providers.Length != 1)
                 {

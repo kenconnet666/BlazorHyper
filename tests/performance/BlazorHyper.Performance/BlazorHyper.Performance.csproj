@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../packages/agent/ZFramework.Observability/ZFramework.Observability.csproj" />
+    <ProjectReference Include="../../../packages/kernel/ZFramework.Abstractions/ZFramework.Abstractions.csproj" />
+    <ProjectReference Include="../../../packages/kernel/ZFramework.Plugins/ZFramework.Plugins.csproj" />
+    <ProjectReference Include="../../../packages/providers/ZFramework.Cluster/ZFramework.Cluster.csproj" />
+    <ProjectReference Include="../../../packages/web/ZFramework.Web/ZFramework.Web.csproj" />
+    <ProjectReference Include="../../../ui/Zui/Zui.csproj" />
+    <ProjectReference Include="../../../ui/Zui.Generators/Zui.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
