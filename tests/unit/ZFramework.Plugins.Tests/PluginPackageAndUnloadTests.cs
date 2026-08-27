@@ -32,16 +32,10 @@ public sealed class PluginPackageAndUnloadTests
         Assert.False(development.SignatureVerified);
 
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        byte[] signature = key.SignHash(
-            Convert.FromHexString(hash.Value),
-            DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-        PluginManifest signed = unsigned with
-        {
-            Signature = new PluginPackageSignature(
-                "ECDSA-P256-SHA256",
-                "test-signer",
-                Convert.ToBase64String(signature))
-        };
+        PluginManifest signed = PluginManifestSecurity.SignEcdsaP256(
+            unsigned,
+            "test-signer",
+            key);
         var verifier = new EcdsaPluginSignatureVerifier(
             new Dictionary<string, byte[]>
             {
@@ -56,6 +50,16 @@ public sealed class PluginPackageAndUnloadTests
                 verifier,
                 TestContext.Current.CancellationToken);
         Assert.True(production.SignatureVerified);
+
+        PluginManifest tamperedMetadata = signed with { EntryType = "Attacker.Plugin" };
+        await Assert.ThrowsAsync<PluginPackageVerificationException>(
+            () => PluginPackageVerifier.VerifyDirectoryAsync(
+                    packageRoot,
+                    tamperedMetadata,
+                    PluginPackagePolicy.Production,
+                    verifier,
+                    TestContext.Current.CancellationToken)
+                .AsTask());
     }
 
     [Fact]

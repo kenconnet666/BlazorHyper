@@ -37,7 +37,10 @@ public sealed record PluginManifest(
     IReadOnlyList<CapabilityDeclaration> Provides,
     IReadOnlyList<CapabilityRequirement> Requires,
     ContentHash ContentHash,
-    PluginPackageSignature? Signature = null);
+    PluginPackageSignature? Signature = null)
+{
+    public ContentHash? GeneratedSourceHash { get; init; }
+}
 
 public sealed record PluginProfileEntry(
     PluginEntryId EntryId,

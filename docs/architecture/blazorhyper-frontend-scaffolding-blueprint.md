@@ -2396,6 +2396,12 @@ v1 支持：
 - migration plan；
 - generated manifest freshness。
 
+实现安全基线（2026-08-28）：ECDSA-P256-SHA256 不再只签被 manifest 排除的目录
+`ContentHash`；签名哈希覆盖 schema、algorithm、signer、插件 ID/版本、Host API、入口、
+grade、排序后的依赖/Capability、内容哈希和 generated source hash。验收会在保持目录字节
+不变的情况下篡改 `EntryType`，并要求生产验证失败，防止“内容签名有效但 manifest 被
+替换”的元数据重定向攻击。
+
 ### 17.3 HotState 安全
 
 不得 checkpoint：

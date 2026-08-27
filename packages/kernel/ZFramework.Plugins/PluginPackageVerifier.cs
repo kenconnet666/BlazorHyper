@@ -53,7 +53,7 @@ public sealed class EcdsaPluginSignatureVerifier(
         cancellationToken.ThrowIfCancellationRequested();
         PluginPackageSignature signature = manifest.Signature ??
             throw new PluginPackageVerificationException("Package signature is missing.");
-        if (!string.Equals(signature.Algorithm, "ECDSA-P256-SHA256", StringComparison.Ordinal))
+        if (!string.Equals(signature.Algorithm, PluginManifestSecurity.EcdsaP256Sha256, StringComparison.Ordinal))
         {
             throw new PluginPackageVerificationException(
                 $"Unsupported package signature algorithm '{signature.Algorithm}'.");
@@ -78,7 +78,10 @@ public sealed class EcdsaPluginSignatureVerifier(
         using ECDsa ecdsa = ECDsa.Create();
         ecdsa.ImportSubjectPublicKeyInfo(publicKey, out int bytesRead);
         if (bytesRead != publicKey.Length || !ecdsa.VerifyHash(
-                Convert.FromHexString(manifest.ContentHash.Value),
+                PluginManifestSecurity.ComputeSigningHash(
+                    manifest,
+                    signature.Algorithm,
+                    signature.Signer),
                 signatureBytes,
                 DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
         {
