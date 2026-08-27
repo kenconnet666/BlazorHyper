@@ -99,6 +99,20 @@ dotnet .\packages\tooling\ZFramework.Cli\bin\Release\net11.0\z.dll plugin pack `
 The `Auth → CRM → optional Approval` acceptance slice is documented in
 [`plugins/README.md`](plugins/README.md).
 
+Production plugin operations use a revisioned store:
+
+```powershell
+z plugin trust add company.release .\company-release-public.pem --store .\plugin-store
+z plugin install .\orders.zplugin --entry orders --enable --store .\plugin-store
+z plugin disable orders --store .\plugin-store
+z plugin rollback --store .\plugin-store
+z plugin doctor --store .\plugin-store
+```
+
+Set `BlazorHyper:PluginStore` for the Production Web Host. Every startup re-verifies the active
+profile and package signatures; a failed active profile falls back to the unchanged
+last-known-good revision when available.
+
 ## AI/MCP and reflection
 
 Observation, Action, Inspector, Timeline, and Command share one internal control plane. MCP HTTP

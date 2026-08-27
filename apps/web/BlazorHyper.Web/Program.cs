@@ -6,6 +6,7 @@ using ZFramework.DevReflection;
 using ZFramework.DevTools;
 using ZFramework.Mcp;
 using ZFramework.Observability;
+using ZFramework.Plugins;
 using ZFramework.Web;
 using ZFramework.Web.DevServer;
 using ZFramework.Sample.Approval;
@@ -22,10 +23,22 @@ builder.Services
 builder.Services.AddZuiRuntime();
 builder.Services.AddZFrameworkWeb(
     new SemanticVersion("0.1.0"),
-    plugins => plugins
-        .AddInProcess<AuthPlugin>("auth")
-        .AddInProcess<CrmPlugin>("crm")
-        .AddInProcess<ApprovalPlugin>("approval"));
+    plugins =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            plugins
+                .AddInProcess<AuthPlugin>("auth")
+                .AddInProcess<CrmPlugin>("crm")
+                .AddInProcess<ApprovalPlugin>("approval");
+            return;
+        }
+
+        string storeRoot = builder.Configuration["BlazorHyper:PluginStore"] ??
+                           Path.Combine(builder.Environment.ContentRootPath, "plugin-store");
+        plugins.ApplyOptions = PluginApplyOptions.ProductionDefault;
+        plugins.UseStore(storeRoot, production: true, restoreLastKnownGood: true);
+    });
 builder.Services.AddZFrameworkObservability();
 if (builder.Environment.IsDevelopment())
 {

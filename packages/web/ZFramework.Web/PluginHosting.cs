@@ -17,6 +17,24 @@ public sealed class PluginHostOptions
 
     public PluginApplyOptions ApplyOptions { get; set; } = PluginApplyOptions.DevelopmentDefault;
     public IReadOnlyList<PluginHostRegistration> Registrations => _registrations;
+    internal PluginStore? Store { get; private set; }
+    internal bool StoreProduction { get; private set; }
+    internal bool RestoreLastKnownGood { get; private set; }
+
+    public PluginHostOptions UseStore(
+        string root,
+        bool production = true,
+        bool restoreLastKnownGood = true)
+    {
+        if (Store is not null)
+        {
+            throw new InvalidOperationException("A plugin store is already configured.");
+        }
+        Store = new PluginStore(root);
+        StoreProduction = production;
+        RestoreLastKnownGood = restoreLastKnownGood;
+        return this;
+    }
 
     public PluginHostOptions Add(
         PluginProfileEntry profile,
@@ -139,7 +157,7 @@ internal sealed class PluginHostService(
     PluginHostState state) : IHostedService, IDisposable
 {
     private IDisposable? _subscription;
-    private readonly PluginEntryId[] _configuredEntries = options.Registrations
+    private PluginEntryId[] _configuredEntries = options.Registrations
         .Select(static item => item.Profile.EntryId)
         .OrderBy(static id => id.Value, StringComparer.Ordinal)
         .ToArray();
@@ -149,7 +167,53 @@ internal sealed class PluginHostService(
         state.Set(PluginHostStatus.Starting, generations.Current, _configuredEntries);
         try
         {
-            PluginHostRegistration[] enabled = options.Registrations
+            var registrations = new List<PluginHostRegistration>(options.Registrations);
+            if (options.Store is not null)
+            {
+                IReadOnlyList<PluginStoreRuntimeEntry> stored;
+                try
+                {
+                    stored = await options.Store.LoadRuntimeEntriesAsync(
+                        options.StoreProduction,
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception activeFailure) when (options.RestoreLastKnownGood)
+                {
+                    try
+                    {
+                        await options.Store.RestoreLastKnownGoodAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                        stored = await options.Store.LoadRuntimeEntriesAsync(
+                            options.StoreProduction,
+                            cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception rollbackFailure)
+                    {
+                        throw new AggregateException(
+                            "Active plugin profile failed and last-known-good recovery was unsuccessful.",
+                            activeFailure,
+                            rollbackFailure);
+                    }
+                }
+                registrations.AddRange(stored.Select(static item =>
+                    new PluginHostRegistration(item.Profile, item.Source)));
+            }
+            PluginEntryId[] duplicates = registrations
+                .GroupBy(static item => item.Profile.EntryId)
+                .Where(static group => group.Count() > 1)
+                .Select(static group => group.Key)
+                .ToArray();
+            if (duplicates.Length != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Plugin entries are registered more than once: {string.Join(", ", duplicates)}");
+            }
+            _configuredEntries = registrations
+                .Select(static item => item.Profile.EntryId)
+                .OrderBy(static id => id.Value, StringComparer.Ordinal)
+                .ToArray();
+            state.Set(PluginHostStatus.Starting, generations.Current, _configuredEntries);
+            PluginHostRegistration[] enabled = registrations
                 .Where(static item => item.Profile.Enabled)
                 .ToArray();
             PluginApplyResult result = await generations.ApplyAsync(

@@ -86,7 +86,8 @@ public static class ZCommand
     {
         if (args.Length == 0)
         {
-            throw new ArgumentException("Usage: z plugin new|pack|verify ...");
+            throw new ArgumentException(
+                "Usage: z plugin new|pack|verify|trust|install|upgrade|enable|disable|rollback|list|inspect|doctor ...");
         }
 
         if (args[0] == "new")
@@ -153,8 +154,169 @@ public static class ZCommand
             return 0;
         }
 
+        string storePath = Path.GetFullPath(
+            GetOption(args, "--store") ?? Path.Combine(Environment.CurrentDirectory, "plugin-store"));
+        var store = new PluginStore(storePath);
+        if (args[0] == "trust")
+        {
+            if (args.Length < 2)
+            {
+                throw new ArgumentException(
+                    "Usage: z plugin trust add <SIGNER> <PUBLIC_KEY> --store PATH | remove <SIGNER> | list");
+            }
+            switch (args[1])
+            {
+                case "add" when args.Length >= 4:
+                    await store.Trust.AddAsync(args[2], args[3], cancellationToken);
+                    await output.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        trusted = args[2],
+                        store = storePath
+                    }));
+                    return 0;
+                case "remove" when args.Length >= 3:
+                    store.Trust.Remove(args[2]);
+                    await output.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        removed = args[2],
+                        store = storePath
+                    }));
+                    return 0;
+                case "list":
+                    await output.WriteLineAsync(JsonSerializer.Serialize(new
+                    {
+                        store = storePath,
+                        signers = store.Trust.List()
+                    }));
+                    return 0;
+                default:
+                    throw new ArgumentException(
+                        "Usage: z plugin trust add <SIGNER> <PUBLIC_KEY> --store PATH | remove <SIGNER> | list");
+            }
+        }
+
+        if (args[0] == "install")
+        {
+            if (args.Length < 2 || GetOption(args, "--entry") is not { } entryId)
+            {
+                throw new ArgumentException(
+                    "Usage: z plugin install <ARCHIVE> --entry ID --store PATH [--enable] [--development]");
+            }
+            InstalledPluginPackage installed = await store.InstallAsync(
+                args[1],
+                entryId,
+                enable: HasFlag(args, "--enable"),
+                development: HasFlag(args, "--development"),
+                cancellationToken: cancellationToken);
+            await output.WriteLineAsync(PackageJson(installed, entryId));
+            return 0;
+        }
+
+        if (args[0] == "upgrade")
+        {
+            if (args.Length < 3)
+            {
+                throw new ArgumentException(
+                    "Usage: z plugin upgrade <ENTRY> <ARCHIVE> --store PATH [--development]");
+            }
+            InstalledPluginPackage installed = await store.UpgradeAsync(
+                args[1],
+                args[2],
+                development: HasFlag(args, "--development"),
+                cancellationToken);
+            await output.WriteLineAsync(PackageJson(installed, args[1]));
+            return 0;
+        }
+
+        if (args[0] is "enable" or "disable")
+        {
+            if (args.Length < 2)
+            {
+                throw new ArgumentException(
+                    $"Usage: z plugin {args[0]} <ENTRY> --store PATH");
+            }
+            PluginStoreProfile profile = await store.SetEnabledAsync(
+                args[1],
+                args[0] == "enable",
+                cancellationToken);
+            await output.WriteLineAsync(ProfileJson(profile));
+            return 0;
+        }
+
+        if (args[0] == "rollback")
+        {
+            PluginStoreProfile profile = await store.RollbackAsync(cancellationToken);
+            await output.WriteLineAsync(ProfileJson(profile));
+            return 0;
+        }
+
+        if (args[0] == "list")
+        {
+            await output.WriteLineAsync(ProfileJson(
+                await store.ReadActiveProfileAsync(cancellationToken)));
+            return 0;
+        }
+
+        if (args[0] == "inspect")
+        {
+            if (args.Length < 2)
+            {
+                throw new ArgumentException("Usage: z plugin inspect <ENTRY> --store PATH");
+            }
+            PluginStoreProfileEntry entry = await store.InspectAsync(args[1], cancellationToken);
+            await output.WriteLineAsync(JsonSerializer.Serialize(new
+            {
+                entryId = entry.EntryId.Value,
+                pluginId = entry.PluginId.Value,
+                version = entry.Version.Value,
+                contentHash = entry.ContentHash.Value,
+                entry.Enabled,
+                configuration = entry.Configuration
+            }));
+            return 0;
+        }
+
+        if (args[0] == "doctor")
+        {
+            PluginStoreDoctorResult result = await store.DoctorAsync(
+                production: !HasFlag(args, "--development"),
+                cancellationToken);
+            await output.WriteLineAsync(JsonSerializer.Serialize(result));
+            return result.Healthy ? 0 : 2;
+        }
+
         throw new ArgumentException($"Unknown plugin command '{args[0]}'.");
     }
+
+    private static string PackageJson(InstalledPluginPackage package, string entryId) =>
+        JsonSerializer.Serialize(new
+        {
+            entryId,
+            pluginId = package.Manifest.Id.Value,
+            version = package.Manifest.Version.Value,
+            contentHash = package.Manifest.ContentHash.Value,
+            signer = package.Manifest.Signature?.Signer,
+            archive = package.ArchivePath,
+            stage = package.StagePath,
+            package.FileCount,
+            package.ExpandedBytes
+        });
+
+    private static string ProfileJson(PluginStoreProfile profile) =>
+        JsonSerializer.Serialize(new
+        {
+            profile.Revision,
+            profile.CreatedAt,
+            entries = profile.Entries.Select(static entry => new
+            {
+                entryId = entry.EntryId.Value,
+                pluginId = entry.PluginId.Value,
+                version = entry.Version.Value,
+                contentHash = entry.ContentHash.Value,
+                entry.Enabled,
+                configuration = entry.Configuration
+            })
+        });
 
     private static Task<int> ViewAsync(string[] args, TextWriter output, CancellationToken cancellationToken)
     {
@@ -265,6 +427,12 @@ public static class ZCommand
         z plugin new <Name> [--output PATH] [--framework-root PATH]
         z plugin pack <DIRECTORY> <ARCHIVE> [--signer ID --signing-key PEM]
         z plugin verify <DIRECTORY|ARCHIVE> [--production --trusted-key PEM]
+        z plugin trust add <SIGNER> <PUBLIC_KEY> --store PATH
+        z plugin install <ARCHIVE> --entry ID --store PATH [--enable]
+        z plugin upgrade <ENTRY> <ARCHIVE> --store PATH
+        z plugin enable|disable <ENTRY> --store PATH
+        z plugin rollback|list|doctor --store PATH
+        z plugin inspect <ENTRY> --store PATH
         z view new <Name> [--output FILE]
         z component new <Name> [--output FILE]
         z dev --project PATH [--reflection off|inspect|invoke]

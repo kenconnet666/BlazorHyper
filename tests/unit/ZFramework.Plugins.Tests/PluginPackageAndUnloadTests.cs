@@ -13,6 +13,78 @@ public sealed class PluginPackageAndUnloadTests
     private static readonly SemanticVersion HostApi = new("0.1.0");
 
     [Fact]
+    public async Task Plugin_store_installs_profiles_rolls_back_recovers_and_loads_runtime_source()
+    {
+        await using var temporary = new TemporaryDirectory();
+        string package = Path.Combine(temporary.Path, "package");
+        string archive = Path.Combine(temporary.Path, "fixture.zplugin");
+        string storeRoot = Path.Combine(temporary.Path, "store");
+        Directory.CreateDirectory(package);
+        CopyDirectory(Path.GetDirectoryName(FixtureAssembly("V1"))!, package);
+        ContentHash hash = await PluginPackageVerifier.ComputeContentHashAsync(
+            package,
+            TestContext.Current.CancellationToken);
+        PluginManifest manifest = Manifest("1.0.0", hash);
+        await PluginManifestJson.WriteAsync(
+            Path.Combine(package, PluginManifestJson.FileName),
+            manifest,
+            TestContext.Current.CancellationToken);
+        ZipFile.CreateFromDirectory(package, archive);
+        var store = new PluginStore(storeRoot);
+
+        InstalledPluginPackage installed = await store.InstallAsync(
+            archive,
+            "fixture",
+            enable: true,
+            development: true,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(manifest.ContentHash, installed.Manifest.ContentHash);
+        PluginStoreProfile first = await store.ReadActiveProfileAsync(
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, first.Revision);
+        Assert.True(Assert.Single(first.Entries).Enabled);
+        IReadOnlyList<PluginStoreRuntimeEntry> runtime =
+            await store.LoadRuntimeEntriesAsync(
+                production: false,
+                TestContext.Current.CancellationToken);
+        PluginStoreRuntimeEntry runtimeEntry = Assert.Single(runtime);
+        var owner = new PluginOwner(
+            runtimeEntry.Profile.EntryId,
+            new PluginGeneration(1),
+            FiberId.New());
+        PluginInstance instance = await runtimeEntry.Source.Load(
+            owner,
+            TestContext.Current.CancellationToken);
+        if (instance.Lifetime is not null) await instance.Lifetime.DisposeAsync();
+
+        PluginStoreProfile disabled = await store.SetEnabledAsync(
+            "fixture",
+            enabled: false,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(2, disabled.Revision);
+        Assert.False(Assert.Single(disabled.Entries).Enabled);
+        PluginStoreProfile rolledBack = await store.RollbackAsync(
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, rolledBack.Revision);
+        Assert.True(Assert.Single(rolledBack.Entries).Enabled);
+
+        string orphan = Path.Combine(storeRoot, "orphan.tmp");
+        await File.WriteAllTextAsync(
+            orphan,
+            "incomplete",
+            TestContext.Current.CancellationToken);
+        Assert.False((await store.DoctorAsync(
+            production: false,
+            TestContext.Current.CancellationToken)).Healthy);
+        await store.RecoverAsync(TestContext.Current.CancellationToken);
+        Assert.True((await store.DoctorAsync(
+            production: false,
+            TestContext.Current.CancellationToken)).Healthy);
+        Assert.False(File.Exists(orphan));
+    }
+
+    [Fact]
     public async Task Directory_package_hash_and_ecdsa_signature_are_verified()
     {
         string assemblyPath = FixtureAssembly("V1");

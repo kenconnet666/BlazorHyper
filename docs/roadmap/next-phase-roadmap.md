@@ -434,6 +434,11 @@ AI 必须能够：
 
 ## 8. 阶段 N4：生产插件运维闭环
 
+实现基线（2026-08-28）：PluginStore 与 z plugin 已覆盖 trust、install、upgrade、
+enable/disable、rollback、list、inspect、doctor；Production Host 重新验证 active profile，
+失败时恢复未改写的 last-known-good。Archive/stage/profile 使用不可变内容地址和原子 pointer，
+doctor 检查所有历史 profile、stage、签名、expanded hash 与 archive SHA-256 companion。
+
 ### 8.1 CLI
 
 ~~~text

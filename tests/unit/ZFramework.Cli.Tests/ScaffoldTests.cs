@@ -1,6 +1,11 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xunit;
+using ZFramework.Abstractions;
+using ZFramework.Plugins;
+using ZFramework.Web;
 
 namespace ZFramework.Cli.Tests;
 
@@ -120,6 +125,77 @@ public sealed class ScaffoldTests
             error,
             TestContext.Current.CancellationToken));
         Assert.Contains("\"valid\":true", verifyOutput.ToString(), StringComparison.Ordinal);
+
+        string store = Path.Combine(temporary.Path, "plugin-store");
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "trust", "add", "test.orders", publicKey, "--store", store],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        var installOutput = new StringWriter();
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "install", archive, "--entry", "orders", "--store", store, "--enable"],
+            installOutput,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("\"pluginId\":\"z.plugin.orders\"", installOutput.ToString(), StringComparison.Ordinal);
+        var listOutput = new StringWriter();
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "list", "--store", store],
+            listOutput,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("\"entryId\":\"orders\"", listOutput.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"Enabled\":true", listOutput.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "disable", "orders", "--store", store],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "rollback", "--store", store],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        var inspectOutput = new StringWriter();
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "inspect", "orders", "--store", store],
+            inspectOutput,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("\"Enabled\":true", inspectOutput.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "doctor", "--store", store],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "disable", "orders", "--store", store],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        await File.WriteAllTextAsync(
+            Path.Combine(store, "profiles", "000000000003.json"),
+            "{broken",
+            TestContext.Current.CancellationToken);
+
+        var hostServices = new ServiceCollection();
+        hostServices.AddZFrameworkWeb(
+            new SemanticVersion("0.1.0"),
+            options =>
+            {
+                options.ApplyOptions = PluginApplyOptions.ProductionDefault;
+                options.UseStore(store, production: true);
+            });
+        await using ServiceProvider hostProvider = hostServices.BuildServiceProvider();
+        IHostedService pluginHost = hostProvider.GetServices<IHostedService>().Single();
+        await pluginHost.StartAsync(TestContext.Current.CancellationToken);
+        Assert.Single(hostProvider.GetRequiredService<PluginGenerationManager>().Current.Fibers);
+        PluginStoreProfile recovered = await new PluginStore(store).ReadActiveProfileAsync(
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, recovered.Revision);
+        Assert.True(Assert.Single(recovered.Entries).Enabled);
+        await pluginHost.StopAsync(TestContext.Current.CancellationToken);
 
         string invalid = Path.Combine(plugin, "InvalidStatic.cs");
         await File.WriteAllTextAsync(
