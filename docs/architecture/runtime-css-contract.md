@@ -122,6 +122,8 @@ ZUI 不得依赖任意 `!important`。例外必须经过 policy、记录来源�
 
 catalog 是版本化、可复现的仓库资产，包含 property、value、unit、syntax、browser compatibility 和文档来源。生成流程必须：
 
+首个实现快照固定为 CC0-1.0 的 `mdn-data` 2.33.0，记录包 URL 与 SHA-512；当前生成 669 个标准/厂商 property token 和 `CssBuilder` 访问器。catalog 更新只能通过可复现脚本并必须重新运行 parity/growth 测试。
+
 1. 固定上游 snapshot/revision；
 2. normalize 并生成 C# token/accessor；
 3. 编译 representative coverage；
