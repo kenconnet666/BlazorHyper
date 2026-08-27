@@ -1,9 +1,14 @@
+using Microsoft.AspNetCore.Components.Authorization;
 using BlazorHyper.Web.Components;
+using BlazorHyper.Web.Hosting;
 using ZFramework.Abstractions;
 using ZFramework.DevReflection;
 using ZFramework.Mcp;
 using ZFramework.Observability;
 using ZFramework.Web;
+using ZFramework.Sample.Approval;
+using ZFramework.Sample.Auth;
+using ZFramework.Sample.Crm;
 using Zui.Blazor;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,8 +18,16 @@ builder.Services
     .AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddZuiRuntime();
-builder.Services.AddZFrameworkWeb(new SemanticVersion("0.1.0"));
+builder.Services.AddZFrameworkWeb(
+    new SemanticVersion("0.1.0"),
+    plugins => plugins
+        .AddInProcess<AuthPlugin>("auth")
+        .AddInProcess<CrmPlugin>("crm")
+        .AddInProcess<ApprovalPlugin>("approval"));
 builder.Services.AddZFrameworkObservability();
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, SamplePluginAuthenticationStateProvider>();
 
 if (builder.Environment.IsDevelopment())
 {

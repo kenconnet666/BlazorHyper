@@ -44,6 +44,31 @@ public sealed class PluginRuntimeTests
     }
 
     [Fact]
+    public void Resolved_optional_capability_orders_provider_before_consumer()
+    {
+        PluginProfileEntry provider = Entry(
+            "z-provider",
+            provides: [Declaration(CounterCapability)]);
+        PluginProfileEntry consumer = Entry(
+            "a-consumer",
+            requires:
+            [
+                new CapabilityRequirement(
+                    CounterCapability.Id,
+                    CapabilityRequirementKind.Optional,
+                    OptionalCapabilityChangePolicy.ReloadConsumer)
+            ]);
+
+        PluginDependencyGraph graph = PluginDependencyGraph.Resolve(
+            [consumer, provider],
+            HostApi,
+            development: true);
+
+        Assert.Equal([provider.EntryId, consumer.EntryId], graph.ActivationOrder);
+        Assert.Contains(consumer.EntryId, graph.GetReloadClosure([provider.EntryId]));
+    }
+
+    [Fact]
     public void Missing_provider_and_required_consumers_become_pending_with_evidence()
     {
         PluginProfileEntry missingProvider = Entry(

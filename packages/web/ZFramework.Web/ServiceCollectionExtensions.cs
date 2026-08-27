@@ -9,11 +9,13 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddZFrameworkWeb(
         this IServiceCollection services,
-        SemanticVersion hostApi)
+        SemanticVersion hostApi,
+        Action<PluginHostOptions>? configurePlugins = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(_ => new PluginGenerationManager(hostApi));
         services.TryAddSingleton<IPluginAuthorizationService, ClaimsPluginAuthorizationService>();
+        services.AddPluginHost(configurePlugins);
         return services;
     }
 }

@@ -10,6 +10,17 @@ public static class GeneratedPluginManifestLoader
 {
     public const string CatalogTypeName = "ZFramework.Generated.PluginManifestCatalog";
 
+    public static PluginManifest LoadAssembly(Assembly assembly, ContentHash contentHash)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        string displayName = assembly.Location.Length == 0
+            ? assembly.GetName().Name ?? "in-memory assembly"
+            : assembly.Location;
+        return CreateManifest(assembly, displayName, contentHash) ??
+               throw new PluginPackageVerificationException(
+                   $"No generated '{CatalogTypeName}' was found in '{displayName}'.");
+    }
+
     public static PluginManifest LoadDirectory(string packageRoot, ContentHash contentHash)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
@@ -63,30 +74,7 @@ public static class GeneratedPluginManifestLoader
             Assembly assembly;
             try { assembly = loadContext.LoadManagedWithoutLock(Path.GetFullPath(assemblyPath)); }
             catch (BadImageFormatException) { return null; }
-            Type? catalog = assembly.GetType(CatalogTypeName, throwOnError: false, ignoreCase: false);
-            if (catalog is null) return null;
-            MethodInfo method = catalog.GetMethod(
-                "Create",
-                BindingFlags.Public | BindingFlags.Static,
-                binder: null,
-                [typeof(ContentHash), typeof(PluginPackageSignature)],
-                modifiers: null) ?? throw new PluginPackageVerificationException(
-                $"Generated catalog in '{assemblyPath}' has an incompatible Create method.");
-            object? value = method.Invoke(null, [contentHash, null]);
-            if (value is not PluginManifest manifest)
-            {
-                throw new PluginPackageVerificationException(
-                    $"Generated catalog in '{assemblyPath}' returned an invalid manifest.");
-            }
-            if (!string.Equals(
-                    Path.GetFileName(assemblyPath),
-                    manifest.EntryAssembly,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                throw new PluginPackageVerificationException(
-                    $"Generated entry assembly '{manifest.EntryAssembly}' does not match '{Path.GetFileName(assemblyPath)}'.");
-            }
-            return manifest;
+            return CreateManifest(assembly, assemblyPath, contentHash);
         }
         catch (TargetInvocationException exception) when (exception.InnerException is not null)
         {
@@ -98,6 +86,45 @@ public static class GeneratedPluginManifestLoader
         {
             loadContext.Unload();
         }
+    }
+
+    private static PluginManifest? CreateManifest(
+        Assembly assembly,
+        string displayName,
+        ContentHash contentHash)
+    {
+        Type? catalog = assembly.GetType(CatalogTypeName, throwOnError: false, ignoreCase: false);
+        if (catalog is null) return null;
+        MethodInfo method = catalog.GetMethod(
+            "Create",
+            BindingFlags.Public | BindingFlags.Static,
+            binder: null,
+            [typeof(ContentHash), typeof(PluginPackageSignature)],
+            modifiers: null) ?? throw new PluginPackageVerificationException(
+            $"Generated catalog in '{displayName}' has an incompatible Create method.");
+        object? value;
+        try
+        {
+            value = method.Invoke(null, [contentHash, null]);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is not null)
+        {
+            throw new PluginPackageVerificationException(
+                $"Generated plugin manifest failed in '{displayName}'.",
+                exception.InnerException);
+        }
+        if (value is not PluginManifest manifest)
+        {
+            throw new PluginPackageVerificationException(
+                $"Generated catalog in '{displayName}' returned an invalid manifest.");
+        }
+        string moduleName = assembly.ManifestModule.Name;
+        if (!string.Equals(moduleName, manifest.EntryAssembly, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new PluginPackageVerificationException(
+                $"Generated entry assembly '{manifest.EntryAssembly}' does not match '{moduleName}'.");
+        }
+        return manifest;
     }
 
     private sealed class ManifestLoadContext(string componentAssemblyPath)

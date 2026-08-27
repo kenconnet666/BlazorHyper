@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.HtmlRendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
@@ -19,6 +20,32 @@ namespace ZFramework.Web.Tests;
 public sealed class PluginWebTests
 {
     private static readonly SemanticVersion HostApi = new("0.1.0");
+
+    [Fact]
+    public async Task Hosted_plugin_profile_activates_and_drains_the_runtime()
+    {
+        PluginProfileEntry entry = Entry("hosted", "1.0.0");
+        var services = new ServiceCollection();
+        services.AddZFrameworkWeb(
+            HostApi,
+            options => options.Add(
+                entry,
+                Source(entry, () => new PagePlugin("hosted-page", "/hosted", "Hosted"))));
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IHostedService hosted = provider.GetServices<IHostedService>().Single();
+
+        await hosted.StartAsync(TestContext.Current.CancellationToken);
+
+        PluginGenerationManager manager = provider.GetRequiredService<PluginGenerationManager>();
+        Assert.Single(manager.Current.Fibers);
+        Assert.Equal(PluginHostStatus.Active, provider.GetRequiredService<PluginHostState>().Snapshot().Status);
+        Assert.NotNull(PluginRouteTable.Build(manager.Current).Match("/hosted"));
+
+        await hosted.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(manager.Current.Fibers);
+        Assert.Equal(PluginHostStatus.Stopped, provider.GetRequiredService<PluginHostState>().Snapshot().Status);
+    }
 
     [Fact]
     public void Typed_route_pattern_matches_builds_and_rejects_ambiguous_shapes()

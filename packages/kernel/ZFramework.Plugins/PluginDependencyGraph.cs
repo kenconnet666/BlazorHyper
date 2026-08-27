@@ -280,9 +280,9 @@ public sealed class PluginDependencyGraph
         HashSet<PluginEntryId> active,
         IReadOnlyList<PluginGraphEdge> edges)
     {
+        IReadOnlyList<PluginGraphEdge> orderingEdges = BuildOrderingEdges(active, edges);
         var indegree = active.ToDictionary(static entry => entry, static _ => 0);
-        foreach (PluginGraphEdge edge in edges.Where(edge =>
-                     edge.IsRequired && active.Contains(edge.Provider) && active.Contains(edge.Consumer)))
+        foreach (PluginGraphEdge edge in orderingEdges)
         {
             indegree[edge.Consumer]++;
         }
@@ -296,8 +296,7 @@ public sealed class PluginDependencyGraph
             PluginEntryId provider = ready.Min;
             ready.Remove(provider);
             result.Add(provider);
-            foreach (PluginGraphEdge edge in edges.Where(edge =>
-                         edge.IsRequired && edge.Provider == provider && active.Contains(edge.Consumer)))
+            foreach (PluginGraphEdge edge in orderingEdges.Where(edge => edge.Provider == provider))
             {
                 if (--indegree[edge.Consumer] == 0)
                 {
@@ -312,6 +311,55 @@ public sealed class PluginDependencyGraph
         }
 
         return result.MoveToImmutable();
+    }
+
+    private static IReadOnlyList<PluginGraphEdge> BuildOrderingEdges(
+        IReadOnlySet<PluginEntryId> active,
+        IReadOnlyList<PluginGraphEdge> edges)
+    {
+        var result = edges
+            .Where(edge => edge.IsRequired &&
+                           active.Contains(edge.Provider) &&
+                           active.Contains(edge.Consumer))
+            .ToList();
+        foreach (PluginGraphEdge optional in edges
+                     .Where(edge => !edge.IsRequired &&
+                                    active.Contains(edge.Provider) &&
+                                    active.Contains(edge.Consumer))
+                     .OrderBy(static edge => edge.Provider.Value, StringComparer.Ordinal)
+                     .ThenBy(static edge => edge.Consumer.Value, StringComparer.Ordinal)
+                     .ThenBy(static edge => edge.Reason, StringComparer.Ordinal))
+        {
+            if (optional.Provider == optional.Consumer ||
+                HasPath(optional.Consumer, optional.Provider, result))
+            {
+                continue;
+            }
+            result.Add(optional);
+        }
+        return result;
+    }
+
+    private static bool HasPath(
+        PluginEntryId start,
+        PluginEntryId target,
+        IReadOnlyList<PluginGraphEdge> edges)
+    {
+        var visited = new HashSet<PluginEntryId>();
+        var pending = new Stack<PluginEntryId>();
+        pending.Push(start);
+        while (pending.TryPop(out PluginEntryId current))
+        {
+            if (!visited.Add(current)) continue;
+            if (current == target) return true;
+            foreach (PluginEntryId next in edges
+                         .Where(edge => edge.Provider == current)
+                         .Select(static edge => edge.Consumer))
+            {
+                pending.Push(next);
+            }
+        }
+        return false;
     }
 
     private sealed class PluginEntryIdComparer : IComparer<PluginEntryId>

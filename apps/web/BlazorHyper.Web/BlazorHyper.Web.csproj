@@ -7,6 +7,9 @@
     <ProjectReference Include="../../../ui/Zui/Zui.csproj" />
     <ProjectReference Include="../../../ui/Zui.Components/Zui.Components.csproj" />
     <ProjectReference Include="../../../packages/agent/ZFramework.DevTools/ZFramework.DevTools.csproj" />
+    <ProjectReference Include="../../../plugins/Auth/ZFramework.Sample.Auth/ZFramework.Sample.Auth.csproj" />
+    <ProjectReference Include="../../../plugins/Crm/ZFramework.Sample.Crm/ZFramework.Sample.Crm.csproj" />
+    <ProjectReference Include="../../../plugins/Approval/ZFramework.Sample.Approval/ZFramework.Sample.Approval.csproj" />
     <ProjectReference Include="../../../ui/Zui.Generators/Zui.Generators.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />

@@ -20,8 +20,8 @@ dotnet watch --project .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj run
 
 ## Repository layout
 
-- `apps/web/BlazorHyper.Web`: the single executable development/reference host. It owns only
-  ASP.NET Core startup, the Blazor routing shell, and pure-C# example compositions.
+- `apps/web/BlazorHyper.Web`: the single executable development/reference host. It owns ASP.NET
+  Core startup, the thin Blazor routing shell, pure-C# host pages, and the sample plugin profile.
 - `ui`: the three-project UI workspace (`Zui`, optional `Zui.Components`, and compile-time
   `Zui.Generators`).
 - `packages/kernel|web|agent|providers|tooling`: non-UI framework packages grouped by responsibility.
