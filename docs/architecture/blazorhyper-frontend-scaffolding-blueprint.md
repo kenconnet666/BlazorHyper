@@ -2308,6 +2308,13 @@ asset rebuild
 - trimming metadata；
 - effective diagnostics catalog。
 
+实现基线（2026-08-28）：`ZFramework.Generators` 已从 assembly-level typed attributes
+生成 `ZFramework.Generated.PluginManifestCatalog`。定义、入口 `Type`、依赖、提供/需要的
+Capability 均为强类型或受约束值；生成物包含不依赖绝对路径的全源码 SHA-256 指纹，
+并在已知 package content hash 后才 materialize `PluginManifest`。Capability contract 若
+声明在 collectible plugin assembly 内会在编译期失败。Generator NuGet 已验收标准
+`analyzers/dotnet/cs` 内容，CLI 模板默认启用。
+
 不负责：
 
 - 重写任意业务方法体；
@@ -2401,6 +2408,12 @@ v1 支持：
 grade、排序后的依赖/Capability、内容哈希和 generated source hash。验收会在保持目录字节
 不变的情况下篡改 `EntryType`，并要求生产验证失败，防止“内容签名有效但 manifest 被
 替换”的元数据重定向攻击。
+
+`z plugin pack` 现从生成 catalog 创建 manifest，在无锁临时阶段目录完成 hash、可选
+P-256 签名、production policy 自验证和固定 ZIP timestamp 打包；不会把私钥写入包或日志。
+`z plugin verify` 同时支持目录/归档，校验 generated source freshness、Host API、内容、
+签名与 signer trust。真实脚手架验收覆盖私钥签包、公钥解包验签，以及两次 unsigned pack
+归档 SHA-256 完全一致。
 
 ### 17.3 HotState 安全
 

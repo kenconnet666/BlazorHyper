@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -102,32 +101,55 @@ public static class ZCommand
 
         if (args[0] == "pack")
         {
-            if (args.Length < 3) throw new ArgumentException("Usage: z plugin pack <DIRECTORY> <ARCHIVE>");
-            string source = Path.GetFullPath(args[1]);
-            string archive = Path.GetFullPath(args[2]);
-            ContentHash hash = await PluginPackageVerifier.ComputeContentHashAsync(source, cancellationToken);
-            Directory.CreateDirectory(Path.GetDirectoryName(archive)!);
-            await using FileStream stream = new(archive, FileMode.Create, FileAccess.Write, FileShare.None);
-            using var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: false);
-            foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
-                         .OrderBy(path => Path.GetRelativePath(source, path), StringComparer.Ordinal))
+            if (args.Length < 3)
             {
-                string relative = Path.GetRelativePath(source, file).Replace('\\', '/');
-                ZipArchiveEntry entry = zip.CreateEntry(relative, CompressionLevel.Optimal);
-                await using Stream target = entry.Open();
-                await using FileStream input = File.OpenRead(file);
-                await input.CopyToAsync(target, cancellationToken);
+                throw new ArgumentException(
+                    "Usage: z plugin pack <DIRECTORY> <ARCHIVE> [--signer ID --signing-key PEM]");
             }
-
-            await output.WriteLineAsync(JsonSerializer.Serialize(new { archive, contentHash = hash.Value }));
+            PluginPackResult packed = await PluginPackager.PackAsync(
+                args[1],
+                args[2],
+                GetOption(args, "--signer"),
+                GetOption(args, "--signing-key"),
+                cancellationToken);
+            await output.WriteLineAsync(JsonSerializer.Serialize(new
+            {
+                archive = packed.Archive,
+                pluginId = packed.Manifest.Id.Value,
+                version = packed.Manifest.Version.Value,
+                contentHash = packed.Manifest.ContentHash.Value,
+                generatedSourceHash = packed.Manifest.GeneratedSourceHash?.Value,
+                signed = packed.Manifest.Signature is not null,
+                packed.FileCount,
+                packed.ExpandedBytes
+            }));
             return 0;
         }
 
         if (args[0] == "verify")
         {
-            if (args.Length < 2) throw new ArgumentException("Usage: z plugin verify <DIRECTORY>");
-            ContentHash hash = await PluginPackageVerifier.ComputeContentHashAsync(args[1], cancellationToken);
-            await output.WriteLineAsync(JsonSerializer.Serialize(new { valid = true, contentHash = hash.Value }));
+            if (args.Length < 2)
+            {
+                throw new ArgumentException(
+                    "Usage: z plugin verify <DIRECTORY|ARCHIVE> [--production --trusted-key PEM]");
+            }
+            PluginVerifyResult verified = await PluginPackager.VerifyAsync(
+                args[1],
+                HasFlag(args, "--production"),
+                GetOption(args, "--trusted-key"),
+                cancellationToken);
+            await output.WriteLineAsync(JsonSerializer.Serialize(new
+            {
+                valid = true,
+                package = verified.Package,
+                pluginId = verified.Manifest.Id.Value,
+                version = verified.Manifest.Version.Value,
+                contentHash = verified.Manifest.ContentHash.Value,
+                generatedSourceHash = verified.Manifest.GeneratedSourceHash?.Value,
+                signer = verified.Manifest.Signature?.Signer,
+                verified.FileCount,
+                verified.ExpandedBytes
+            }));
             return 0;
         }
 
@@ -203,6 +225,9 @@ public static class ZCommand
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
 
+    private static bool HasFlag(string[] args, string name) =>
+        Array.IndexOf(args, name) >= 0;
+
     private static async Task<ProcessResult> RunProcessAsync(
         string file,
         IReadOnlyList<string> arguments,
@@ -234,8 +259,8 @@ public static class ZCommand
         z doctor
         z new app <Name> [--output PATH] [--framework-root PATH]
         z plugin new <Name> [--output PATH] [--framework-root PATH]
-        z plugin pack <DIRECTORY> <ARCHIVE>
-        z plugin verify <DIRECTORY>
+        z plugin pack <DIRECTORY> <ARCHIVE> [--signer ID --signing-key PEM]
+        z plugin verify <DIRECTORY|ARCHIVE> [--production --trusted-key PEM]
         z view new <Name> [--output FILE]
         z component new <Name> [--output FILE]
         z dev --project PATH [--reflection off|inspect|invoke]

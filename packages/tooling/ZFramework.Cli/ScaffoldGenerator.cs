@@ -131,11 +131,19 @@ public static partial class ScaffoldGenerator
                 "packages/zui/Zui.Components/Zui.Components.csproj"
             ],
             includeGenerator: false,
-            pluginGrade: "LivePlugin"));
+            pluginGrade: "LivePlugin",
+            includePluginGenerator: true));
         string id = ToKebab(name);
         Write(Path.Combine(root, $"{name}Plugin.cs"), $$"""
             using ZFramework.Abstractions;
             using ZFramework.Web;
+
+            [assembly: PluginDefinition(
+                "z.plugin.{{id}}",
+                "0.1.0",
+                "[0.1.0,0.2.0)",
+                typeof({{name}}.{{name}}Plugin),
+                PluginGrade.LivePlugin)]
 
             namespace {{name}};
 
@@ -203,7 +211,8 @@ public static partial class ScaffoldGenerator
         string? frameworkRoot,
         IReadOnlyList<string> projectPaths,
         bool includeGenerator,
-        string? pluginGrade = null)
+        string? pluginGrade = null,
+        bool includePluginGenerator = false)
     {
         string references;
         if (frameworkRoot is null)
@@ -220,6 +229,11 @@ public static partial class ScaffoldGenerator
                 references += Environment.NewLine +
                     "    <PackageReference Include=\"Zui.Generators\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
             }
+            if (includePluginGenerator)
+            {
+                references += Environment.NewLine +
+                    "    <PackageReference Include=\"ZFramework.Generators\" Version=\"0.1.0\" PrivateAssets=\"all\" />";
+            }
         }
         else
         {
@@ -230,6 +244,11 @@ public static partial class ScaffoldGenerator
             {
                 references += Environment.NewLine +
                     $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/Zui.Generators/Zui.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
+            }
+            if (includePluginGenerator)
+            {
+                references += Environment.NewLine +
+                    $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Generators/ZFramework.Generators.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" />";
             }
             references += Environment.NewLine +
                 $"    <ProjectReference Include=\"{SecurityElement.Escape(Path.Combine(root, "packages/tooling/ZFramework.Analyzers/ZFramework.Analyzers.csproj"))}\" OutputItemType=\"Analyzer\" ReferenceOutputAssembly=\"false\" PrivateAssets=\"all\" />";

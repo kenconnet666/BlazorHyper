@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Xunit;
 
 namespace ZFramework.Cli.Tests;
@@ -15,16 +16,18 @@ public sealed class ScaffoldTests
         var output = new StringWriter();
         var error = new StringWriter();
 
-        Assert.Equal(0, await ZCommand.RunAsync(
+        int newAppExit = await ZCommand.RunAsync(
             ["new", "app", "AcmeApp", "--output", app, "--framework-root", frameworkRoot],
             output,
             error,
-            TestContext.Current.CancellationToken));
-        Assert.Equal(0, await ZCommand.RunAsync(
+            TestContext.Current.CancellationToken);
+        Assert.True(newAppExit == 0, error.ToString());
+        int pluginNewExit = await ZCommand.RunAsync(
             ["plugin", "new", "Orders", "--output", plugin, "--framework-root", frameworkRoot],
             output,
             error,
-            TestContext.Current.CancellationToken));
+            TestContext.Current.CancellationToken);
+        Assert.True(pluginNewExit == 0, error.ToString());
 
         Assert.Equal(0, await BuildAsync(Path.Combine(app, "AcmeApp.slnx")));
         Assert.Equal(0, await BuildAsync(Path.Combine(plugin, "Orders.csproj")));
@@ -38,6 +41,57 @@ public sealed class ScaffoldTests
             TestContext.Current.CancellationToken);
         Assert.Contains("<BlazorHyperPluginGrade>LivePlugin</BlazorHyperPluginGrade>", pluginProject, StringComparison.Ordinal);
         Assert.Contains("ZFramework.Analyzers", pluginProject, StringComparison.Ordinal);
+
+        string packageSource = Path.Combine(plugin, "bin", "Release", "net11.0");
+        string unsignedFirst = Path.Combine(temporary.Path, "orders-unsigned-1.zplugin");
+        string unsignedSecond = Path.Combine(temporary.Path, "orders-unsigned-2.zplugin");
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "pack", packageSource, unsignedFirst],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "pack", packageSource, unsignedSecond],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(
+            SHA256.HashData(await File.ReadAllBytesAsync(unsignedFirst, TestContext.Current.CancellationToken)),
+            SHA256.HashData(await File.ReadAllBytesAsync(unsignedSecond, TestContext.Current.CancellationToken)));
+
+        string privateKey = Path.Combine(temporary.Path, "plugin-private.pem");
+        string publicKey = Path.Combine(temporary.Path, "plugin-public.pem");
+        using (ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+        {
+            await File.WriteAllTextAsync(
+                privateKey,
+                key.ExportPkcs8PrivateKeyPem(),
+                TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(
+                publicKey,
+                key.ExportSubjectPublicKeyInfoPem(),
+                TestContext.Current.CancellationToken);
+        }
+        string archive = Path.Combine(temporary.Path, "orders.zplugin");
+        var packOutput = new StringWriter();
+        int packExit = await ZCommand.RunAsync(
+            [
+                "plugin", "pack", packageSource, archive,
+                "--signer", "test.orders", "--signing-key", privateKey
+            ],
+            packOutput,
+            error,
+            TestContext.Current.CancellationToken);
+        Assert.True(packExit == 0, error.ToString());
+        Assert.True(File.Exists(archive));
+        Assert.Contains("generatedSourceHash", packOutput.ToString(), StringComparison.Ordinal);
+        var verifyOutput = new StringWriter();
+        Assert.Equal(0, await ZCommand.RunAsync(
+            ["plugin", "verify", archive, "--production", "--trusted-key", publicKey],
+            verifyOutput,
+            error,
+            TestContext.Current.CancellationToken));
+        Assert.Contains("\"valid\":true", verifyOutput.ToString(), StringComparison.Ordinal);
 
         string invalid = Path.Combine(plugin, "InvalidStatic.cs");
         await File.WriteAllTextAsync(

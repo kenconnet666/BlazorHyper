@@ -13,6 +13,7 @@ public sealed record PluginPackagePolicy(
     long MaximumExpandedBytes,
     IReadOnlySet<string> AllowedExtensions)
 {
+    public bool RequireGeneratedManifest { get; init; }
     private static readonly string[] DefaultExtensions =
     [
         ".dll", ".json", ".pdb", ".css", ".js", ".map", ".wasm",
@@ -32,7 +33,10 @@ public sealed record PluginPackagePolicy(
         AllowNativeLibraries: false,
         MaximumFileCount: 5_000,
         MaximumExpandedBytes: 256L * 1024 * 1024,
-        DefaultExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase));
+        DefaultExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase))
+    {
+        RequireGeneratedManifest = true
+    };
 }
 
 public interface IPluginSignatureVerifier
@@ -110,6 +114,12 @@ public static class PluginPackageVerifier
         ArgumentNullException.ThrowIfNull(policy);
         ValidatePolicy(policy);
 
+        if (policy.RequireGeneratedManifest && manifest.GeneratedSourceHash is null)
+        {
+            throw new PluginPackageVerificationException(
+                "Production policy requires a generated source fingerprint.");
+        }
+
         string root = Path.GetFullPath(packageRoot)
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (!Directory.Exists(root))
@@ -162,6 +172,12 @@ public static class PluginPackageVerifier
         {
             throw new PluginPackageVerificationException(
                 $"Package content hash mismatch. Expected {manifest.ContentHash}, computed {computed}.");
+        }
+
+        if (policy.RequireGeneratedManifest)
+        {
+            PluginManifest generated = GeneratedPluginManifestLoader.LoadDirectory(root, computed);
+            GeneratedPluginManifestLoader.VerifyFresh(manifest, generated);
         }
 
         if (policy.RequireSignature && manifest.Signature is null)

@@ -20,7 +20,10 @@ public sealed class PluginPackageAndUnloadTests
         ContentHash hash = await PluginPackageVerifier.ComputeContentHashAsync(
             packageRoot,
             TestContext.Current.CancellationToken);
-        PluginManifest unsigned = Manifest("1.0.0", hash);
+        PluginManifest unsigned = Manifest("1.0.0", hash) with
+        {
+            GeneratedSourceHash = hash
+        };
 
         PluginPackageVerificationResult development =
             await PluginPackageVerifier.VerifyDirectoryAsync(
@@ -42,11 +45,24 @@ public sealed class PluginPackageAndUnloadTests
                 ["test-signer"] = key.ExportSubjectPublicKeyInfo()
             });
 
+        await Assert.ThrowsAsync<PluginPackageVerificationException>(
+            () => PluginPackageVerifier.VerifyDirectoryAsync(
+                    packageRoot,
+                    signed,
+                    PluginPackagePolicy.Production,
+                    verifier,
+                    TestContext.Current.CancellationToken)
+                .AsTask());
+
+        PluginPackagePolicy signaturePolicy = PluginPackagePolicy.Production with
+        {
+            RequireGeneratedManifest = false
+        };
         PluginPackageVerificationResult production =
             await PluginPackageVerifier.VerifyDirectoryAsync(
                 packageRoot,
                 signed,
-                PluginPackagePolicy.Production,
+                signaturePolicy,
                 verifier,
                 TestContext.Current.CancellationToken);
         Assert.True(production.SignatureVerified);
@@ -56,7 +72,7 @@ public sealed class PluginPackageAndUnloadTests
             () => PluginPackageVerifier.VerifyDirectoryAsync(
                     packageRoot,
                     tamperedMetadata,
-                    PluginPackagePolicy.Production,
+                    signaturePolicy,
                     verifier,
                     TestContext.Current.CancellationToken)
                 .AsTask());
@@ -94,7 +110,8 @@ public sealed class PluginPackageAndUnloadTests
             TestContext.Current.CancellationToken);
         PluginPackagePolicy nativeRejected = PluginPackagePolicy.Production with
         {
-            RequireSignature = false
+            RequireSignature = false,
+            RequireGeneratedManifest = false
         };
         await Assert.ThrowsAsync<PluginPackageVerificationException>(
             () => PluginPackageVerifier.VerifyDirectoryAsync(
