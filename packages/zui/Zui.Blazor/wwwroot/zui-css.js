@@ -14,6 +14,10 @@ function getStrictSession(sessionId) {
   return state;
 }
 
+function nodeSelector(sessionId, nodeId) {
+  return `[data-zui-session="${CSS.escape(sessionId)}"][data-zui-style="${CSS.escape(nodeId)}"]`;
+}
+
 export function applyVariables(sessionId, nodeId, variables, mode) {
   if (mode === "strict") {
     const state = getStrictSession(sessionId);
@@ -24,13 +28,13 @@ export function applyVariables(sessionId, nodeId, variables, mode) {
       const declarations = Object.entries(values)
         .map(([name, value]) => `${name}:${value};`)
         .join("");
-      rules.push(`[data-zui-style="${CSS.escape(id)}"]{${declarations}}`);
+      rules.push(`${nodeSelector(sessionId, id)}{${declarations}}`);
     }
     state.sheet.replaceSync(rules.join(""));
     return;
   }
 
-  const element = document.querySelector(`[data-zui-style="${CSS.escape(nodeId)}"]`);
+  const element = document.querySelector(nodeSelector(sessionId, nodeId));
   if (!element) return;
   if (Object.keys(variables).length === 0) {
     for (const name of [...element.style]) {

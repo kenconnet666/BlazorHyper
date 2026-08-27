@@ -7,6 +7,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\Zui.Css\Zui.Css.csproj" />
+    <ProjectReference Include="..\Zui.Behaviors\Zui.Behaviors.csproj" />
     <ProjectReference Include="..\Zui.Dom\Zui.Dom.csproj" />
     <ProjectReference Include="..\Zui.Reactivity\Zui.Reactivity.csproj" />
   </ItemGroup>

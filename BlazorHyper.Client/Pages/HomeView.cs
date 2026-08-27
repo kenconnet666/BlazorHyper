@@ -1,4 +1,5 @@
 using Zui.Blazor;
+using Zui.Behaviors;
 using Zui.Css;
 using Zui.Dom;
 using Zui.Reactivity;
@@ -10,6 +11,9 @@ public sealed partial class HomeState : ReactiveObject
 {
     [ReactiveProperty]
     private int _count;
+
+    [ReactiveProperty]
+    private bool _dialogOpen;
 }
 
 public static class HomeView
@@ -69,6 +73,30 @@ public static class HomeView
                     });
                 });
 
+                card.INPUT(input =>
+                {
+                    input.Attributes.Id("behavior-probe");
+                    input.Attributes.AriaLabel("Behavior 自动聚焦验证");
+                    input.Attributes.Placeholder("Behavior 自动聚焦验证");
+                    input.Behavior(
+                        ZBuiltInBehaviors.AutoFocus,
+                        new ZAutoFocusOptions(SelectAll: true));
+                    input.Css(css =>
+                    {
+                        css.Padding.Rem(0.75);
+                        css.BorderRadius.Rem(0.75);
+                        css.Border.Set(CssValue.RawUnsafe("1px solid rgb(255 255 255 / 0.2)"));
+                        css.BackgroundColor.Set(CssValue.RawUnsafe("rgb(255 255 255 / 0.08)"));
+                        css.Color.Color(CssColor.Hex(0xffffff));
+                    });
+                });
+
+                card.BUTTON("打开 Behavior 对话框", button =>
+                {
+                    button.Attributes.ButtonType(HtmlButtonType.Button);
+                    button.OnClick(() => state.DialogOpen = true);
+                });
+
                 card.REACTIVE("counter", region =>
                 {
                     region.OUTPUT($"当前计数：{state.Count}", output =>
@@ -77,7 +105,37 @@ public static class HomeView
                         output.Css(css => css.FontWeight.Integer(700));
                     });
                 });
+
+                if (state.DialogOpen)
+                {
+                    card.DIALOG(dialog =>
+                    {
+                        dialog.Attributes.Set(DomAttributeName.Unsafe("open"), true);
+                        dialog.Attributes.AriaLabel("Behavior 生命周期验证");
+                        dialog.Attributes.TabIndex(-1);
+                        dialog.Behavior(ZBuiltInBehaviors.FocusTrap, new ZFocusTrapOptions());
+                        dialog.Behavior(
+                            ZBuiltInBehaviors.Portal,
+                            new ZPortalOptions());
+                        dialog.H2("Behavior 生命周期验证");
+                        dialog.BUTTON("关闭", close =>
+                        {
+                            close.Attributes.ButtonType(HtmlButtonType.Button);
+                            close.OnClick(() => state.DialogOpen = false);
+                        });
+                        dialog.OnKeyDown(args =>
+                        {
+                            if (StringComparer.Ordinal.Equals(args.Key, "Escape"))
+                            {
+                                state.DialogOpen = false;
+                            }
+
+                            return ValueTask.CompletedTask;
+                        });
+                    });
+                }
             });
+
         });
     }
 }

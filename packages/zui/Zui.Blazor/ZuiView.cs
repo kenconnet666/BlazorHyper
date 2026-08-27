@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Zui.Css;
+using Zui.Behaviors;
 using Zui.Reactivity;
 
 namespace Zui.Blazor;
@@ -23,6 +24,12 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
     [Inject]
     public ICssBrowserBridge CssBrowserBridge { get; set; } = null!;
 
+    [Inject]
+    public IBehaviorBrowserBridge BehaviorBrowserBridge { get; set; } = null!;
+
+    [Inject]
+    public ZBehaviorRegistry BehaviorRegistry { get; set; } = null!;
+
     [Parameter, EditorRequired]
     public Action<Ui> Compose { get; set; } = null!;
 
@@ -38,6 +45,8 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
             CssRegistry,
             ReactiveRuntime,
             CssBrowserBridge,
+            BehaviorBrowserBridge,
+            BehaviorRegistry,
             DispatchAsync,
             Options);
         _renderReaction = ReactiveRuntime.CreateReaction(
@@ -123,17 +132,16 @@ public sealed class ZuiView : ComponentBase, IAsyncDisposable
         }
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _attachedState?.Detach(ReactiveRuntime);
         _attachedState = null;
         _renderReaction?.Dispose();
         _renderReaction = null;
-        _session?.Dispose();
+        if (_session is not null) await _session.DisposeAsync().ConfigureAwait(false);
         _session = null;
         _metadataSubscription?.Dispose();
         _metadataSubscription = null;
-        return ValueTask.CompletedTask;
     }
 }
 

@@ -1,4 +1,5 @@
 using Zui.Css;
+using Zui.Behaviors;
 using Zui.Reactivity;
 
 namespace Zui.Blazor;
@@ -15,12 +16,15 @@ public sealed record ZuiRenderOptions(
         new(false, CssBuildOptions.Default);
 }
 
-public sealed class UiRenderSession : IDisposable
+public sealed class UiRenderSession : IAsyncDisposable
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, CssNodeBinding> _cssBindings =
         new(StringComparer.Ordinal);
     private readonly HashSet<string> _seenNodes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<ZBehaviorAttachment>> _behaviorBindings =
+        new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seenBehaviorNodes = new(StringComparer.Ordinal);
     private bool _rendering;
     private int _disposed;
 
@@ -28,6 +32,8 @@ public sealed class UiRenderSession : IDisposable
         CssRegistry cssRegistry,
         ReactiveRuntime reactiveRuntime,
         ICssBrowserBridge cssBrowserBridge,
+        IBehaviorBrowserBridge behaviorBrowserBridge,
+        ZBehaviorRegistry behaviorRegistry,
         Func<Func<ValueTask>, ValueTask> dispatch,
         ZuiRenderOptions? options = null,
         string? id = null)
@@ -35,6 +41,8 @@ public sealed class UiRenderSession : IDisposable
         CssRegistry = cssRegistry ?? throw new ArgumentNullException(nameof(cssRegistry));
         ReactiveRuntime = reactiveRuntime ?? throw new ArgumentNullException(nameof(reactiveRuntime));
         CssBrowserBridge = cssBrowserBridge ?? throw new ArgumentNullException(nameof(cssBrowserBridge));
+        BehaviorBrowserBridge = behaviorBrowserBridge ?? throw new ArgumentNullException(nameof(behaviorBrowserBridge));
+        BehaviorRegistry = behaviorRegistry ?? throw new ArgumentNullException(nameof(behaviorRegistry));
         Dispatch = dispatch ?? throw new ArgumentNullException(nameof(dispatch));
         Options = options ?? ZuiRenderOptions.Development;
         Id = id ?? Guid.NewGuid().ToString("n");
@@ -44,6 +52,8 @@ public sealed class UiRenderSession : IDisposable
     public CssRegistry CssRegistry { get; }
     public ReactiveRuntime ReactiveRuntime { get; }
     public ICssBrowserBridge CssBrowserBridge { get; }
+    public IBehaviorBrowserBridge BehaviorBrowserBridge { get; }
+    public ZBehaviorRegistry BehaviorRegistry { get; }
     public Func<Func<ValueTask>, ValueTask> Dispatch { get; }
     public ZuiRenderOptions Options { get; }
 
@@ -59,6 +69,7 @@ public sealed class UiRenderSession : IDisposable
 
             _rendering = true;
             _seenNodes.Clear();
+            _seenBehaviorNodes.Clear();
         }
     }
 
@@ -81,6 +92,11 @@ public sealed class UiRenderSession : IDisposable
 
                 _cssBindings.Remove(node);
                 retired.Add(binding);
+            }
+
+            foreach (string node in _behaviorBindings.Keys.ToArray())
+            {
+                if (!_seenBehaviorNodes.Contains(node)) _behaviorBindings.Remove(node);
             }
 
             _rendering = false;
@@ -128,6 +144,26 @@ public sealed class UiRenderSession : IDisposable
         previous?.Retire(removeBrowserState: true);
     }
 
+    internal void SetBehaviors(string nodeId, IReadOnlyList<ZBehaviorAttachment> behaviors)
+    {
+        lock (_gate)
+        {
+            EnsureRendering();
+            _seenBehaviorNodes.Add(nodeId);
+            _behaviorBindings[nodeId] = behaviors;
+        }
+    }
+
+    internal void ClearBehaviors(string nodeId)
+    {
+        lock (_gate)
+        {
+            EnsureRendering();
+            _seenBehaviorNodes.Add(nodeId);
+            _behaviorBindings.Remove(nodeId);
+        }
+    }
+
     public async ValueTask InvokeEventAsync(Func<ValueTask> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -172,7 +208,9 @@ public sealed class UiRenderSession : IDisposable
                     continue;
                 }
 
-                css.Append("[data-zui-style=\"")
+                css.Append("[data-zui-session=\"")
+                    .Append(Id)
+                    .Append("\"][data-zui-style=\"")
                     .Append(binding.NodeId)
                     .Append("\"]{");
                 foreach ((string name, string value) in variables)
@@ -192,9 +230,11 @@ public sealed class UiRenderSession : IDisposable
     public async ValueTask SyncBrowserAsync(CancellationToken cancellationToken = default)
     {
         CssNodeBinding[] bindings;
+        KeyValuePair<string, IReadOnlyList<ZBehaviorAttachment>>[] behaviorBindings;
         lock (_gate)
         {
             bindings = [.. _cssBindings.Values];
+            behaviorBindings = [.. _behaviorBindings];
         }
 
         foreach (CssNodeBinding binding in bindings)
@@ -213,9 +253,26 @@ public sealed class UiRenderSession : IDisposable
                     cancellationToken)
                 .ConfigureAwait(false);
         }
+
+
+        ZBehaviorNodeSnapshot[] nodes = behaviorBindings.Select(pair =>
+            new ZBehaviorNodeSnapshot(
+                pair.Key,
+                pair.Value.Select(attachment =>
+                {
+                    ZBehaviorDescriptor descriptor = BehaviorRegistry.Resolve(attachment.Id);
+                    return new ZBehaviorBrowserAttachment(
+                        descriptor.Id,
+                        descriptor.ModulePath,
+                        descriptor.ExportName,
+                        descriptor.Revision,
+                        attachment.Options);
+                }).ToArray())).ToArray();
+        await BehaviorBrowserBridge.SynchronizeAsync(Id, nodes, cancellationToken)
+            .ConfigureAwait(false);
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
@@ -228,6 +285,8 @@ public sealed class UiRenderSession : IDisposable
             bindings = [.. _cssBindings.Values];
             _cssBindings.Clear();
             _seenNodes.Clear();
+            _behaviorBindings.Clear();
+            _seenBehaviorNodes.Clear();
             _rendering = false;
         }
 
@@ -237,6 +296,7 @@ public sealed class UiRenderSession : IDisposable
         }
 
         CssRegistry.ForgetOwner(Id);
+        await BehaviorBrowserBridge.DisposeSessionAsync(Id).ConfigureAwait(false);
     }
 
     private void EnsureRendering()

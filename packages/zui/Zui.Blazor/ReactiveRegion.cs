@@ -33,6 +33,8 @@ public sealed class ReactiveRegion : ComponentBase, IAsyncDisposable
             ParentSession.CssRegistry,
             ParentSession.ReactiveRuntime,
             ParentSession.CssBrowserBridge,
+            ParentSession.BehaviorBrowserBridge,
+            ParentSession.BehaviorRegistry,
             DispatchAsync,
             ParentSession.Options,
             $"{ParentSession.Id}:region:{RegionId}");
@@ -97,13 +99,12 @@ public sealed class ReactiveRegion : ComponentBase, IAsyncDisposable
     private ValueTask DispatchAsync(Func<ValueTask> work) =>
         new(InvokeAsync(() => work().AsTask()));
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _reaction?.Dispose();
         _reaction = null;
-        _session?.Dispose();
+        if (_session is not null) await _session.DisposeAsync().ConfigureAwait(false);
         _session = null;
-        return ValueTask.CompletedTask;
     }
 }
 

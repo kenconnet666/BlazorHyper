@@ -1,4 +1,5 @@
 using Zui.Blazor;
+using Zui.Behaviors;
 using Zui.Css;
 using Zui.Dom;
 
@@ -12,6 +13,8 @@ public sealed class ZTextFieldBuilder
     public string? Error { get; set; }
     public bool Disabled { get; set; }
     public bool Required { get; set; }
+    public bool AutoFocus { get; set; }
+    public bool SelectAllOnFocus { get; set; }
     public Func<string?> Get { get; set; } = static () => string.Empty;
     public Action<string?> Set { get; set; } = static _ => { };
 }
@@ -52,6 +55,12 @@ public static partial class ZuiComponents
                 input.Attributes.Placeholder(field.Placeholder);
                 input.Attributes.Disabled(field.Disabled);
                 input.Attributes.Required(field.Required);
+                if (field.AutoFocus)
+                {
+                    input.Behavior(
+                        ZBuiltInBehaviors.AutoFocus,
+                        new ZAutoFocusOptions(field.SelectAllOnFocus));
+                }
                 if (field.Error is not null)
                 {
                     input.Attributes.Set(DomAttributes.AriaInvalid, "true");
@@ -121,11 +130,26 @@ public static partial class ZuiComponents
         string title,
         bool open,
         Action<Ui> content,
-        Action<ElementBuilder>? configure = null) => ui.DIALOG(dialog =>
+        Action<ElementBuilder>? configure = null,
+        Func<ValueTask>? dismiss = null,
+        bool useTopLayer = true) => ui.DIALOG(dialog =>
     {
         dialog.Attributes.Data("z-component", "dialog");
         dialog.Attributes.Set(DomAttributeName.Unsafe("open"), open);
         dialog.Attributes.AriaLabel(title);
+        dialog.Attributes.TabIndex(-1);
+        dialog.Behavior(ZBuiltInBehaviors.FocusTrap, new ZFocusTrapOptions());
+        if (open && useTopLayer)
+        {
+            dialog.Behavior(ZBuiltInBehaviors.Portal, new ZPortalOptions());
+        }
+        if (dismiss is not null)
+        {
+            dialog.OnKeyDown(args =>
+                StringComparer.Ordinal.Equals(args.Key, "Escape")
+                    ? dismiss()
+                    : ValueTask.CompletedTask);
+        }
         dialog.Css(css =>
         {
             css.Border.None();

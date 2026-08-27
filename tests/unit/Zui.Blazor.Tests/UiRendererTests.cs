@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Zui.Css;
+using Zui.Behaviors;
 using Zui.Dom;
 using Zui.Reactivity;
 
@@ -96,6 +97,7 @@ public sealed class UiRendererTests
         Assert.Contains("class=\"z-", html, StringComparison.Ordinal);
         Assert.Contains("320px", html, StringComparison.Ordinal);
         Assert.Contains("@layer zui.instance", html, StringComparison.Ordinal);
+        Assert.Contains("data-zui-session=", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Signal", html, StringComparison.Ordinal);
     }
 
@@ -199,6 +201,22 @@ public sealed class UiRendererTests
                     element.Attributes.Set(DomAttributes.Style, "display:none"))));
     }
 
+    [Fact]
+    public async Task Typed_behaviors_emit_only_session_scoped_markers_and_sync_serialized_options()
+    {
+        await using TestHost host = CreateHost();
+        HtmlRootComponent root = await host.RenderAsync(
+            state: null,
+            ui => ui.INPUT(input => input.Behavior(
+                ZBuiltInBehaviors.AutoFocus,
+                new ZAutoFocusOptions(SelectAll: true))));
+        string html = await host.HtmlAsync(root);
+
+        Assert.Contains("data-zui-behavior-node", html, StringComparison.Ordinal);
+        Assert.Contains("data-zui-session", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("selectAll", html, StringComparison.Ordinal);
+    }
+
     private static TestHost CreateHost()
     {
         var services = new ServiceCollection();
@@ -208,8 +226,21 @@ public sealed class UiRendererTests
         services.AddScoped<RecordingCssBrowserBridge>();
         services.AddScoped<ICssBrowserBridge>(provider =>
             provider.GetRequiredService<RecordingCssBrowserBridge>());
+        services.AddScoped<IBehaviorBrowserBridge, RecordingBehaviorBrowserBridge>();
         services.AddZuiRuntime();
         return new TestHost(services.BuildServiceProvider());
+    }
+
+    private sealed class RecordingBehaviorBrowserBridge : IBehaviorBrowserBridge
+    {
+        public ValueTask SynchronizeAsync(
+            string sessionId,
+            IReadOnlyList<ZBehaviorNodeSnapshot> nodes,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeSessionAsync(
+            string sessionId,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
     private sealed class ManualDispatcher : IReactiveDispatcher

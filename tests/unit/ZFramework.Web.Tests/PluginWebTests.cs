@@ -9,6 +9,7 @@ using Xunit;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
 using Zui.Blazor;
+using Zui.Behaviors;
 using Zui.Css;
 using Zui.Reactivity;
 
@@ -80,6 +81,7 @@ public sealed class PluginWebTests
         services.AddScoped<CssRegistry>();
         services.AddScoped<ReactiveRuntime>(_ => new ReactiveRuntime(new ManualDispatcher()));
         services.AddScoped<ICssBrowserBridge, NullBrowserBridge>();
+        services.AddScoped<IBehaviorBrowserBridge, NullBehaviorBridge>();
         services.AddZuiRuntime();
         services.AddSingleton(new PluginGenerationManager(HostApi));
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -186,5 +188,17 @@ public sealed class PluginWebTests
 
         public ValueTask InitializeAsync(CancellationToken cancellationToken = default) =>
             ValueTask.CompletedTask;
+    }
+
+    private sealed class NullBehaviorBridge : IBehaviorBrowserBridge
+    {
+        public ValueTask SynchronizeAsync(
+            string sessionId,
+            IReadOnlyList<ZBehaviorNodeSnapshot> nodes,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeSessionAsync(
+            string sessionId,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 }

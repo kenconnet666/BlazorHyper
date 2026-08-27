@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
+using Zui.Behaviors;
 using Zui.Css;
 using Zui.Dom;
 
@@ -16,6 +18,7 @@ public sealed class ElementBuilder : Ui
     private readonly List<DomAttributeEntry> _attributes = [];
     private readonly Dictionary<string, int> _attributeIndexes = new(StringComparer.Ordinal);
     private readonly List<string> _classes = [];
+    private readonly Dictionary<string, ZBehaviorAttachment> _behaviors = new(StringComparer.Ordinal);
     private CssBuilder? _css;
     private UiCallsite? _cssCallsite;
     private bool _committed;
@@ -66,6 +69,21 @@ public sealed class ElementBuilder : Ui
         }
     }
 
+    public void Behavior<TOptions>(ZBehavior<TOptions> behavior, TOptions options)
+    {
+        ThrowIfCommitted();
+        _behaviors[behavior.Id] = behavior.Attach(options);
+    }
+
+    public void Behavior<TOptions>(
+        ZBehavior<TOptions> behavior,
+        TOptions options,
+        JsonTypeInfo<TOptions> jsonTypeInfo)
+    {
+        ThrowIfCommitted();
+        _behaviors[behavior.Id] = behavior.Attach(options, jsonTypeInfo);
+    }
+
     public void OnClick(
         Func<MouseEventArgs, ValueTask> handler,
         [CallerLineNumber] int line = 0)
@@ -99,6 +117,17 @@ public sealed class ElementBuilder : Ui
             (ChangeEventArgs args) =>
                 Session.InvokeEventAsync(() => handler(args.Value?.ToString())).AsTask());
         SetAttribute("oninput", callback, line, isUnsafe: false);
+    }
+
+    public void OnKeyDown(
+        Func<KeyboardEventArgs, ValueTask> handler,
+        [CallerLineNumber] int line = 0)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        EventCallback<KeyboardEventArgs> callback = EventCallback.Factory.Create<KeyboardEventArgs>(
+            EventReceiver,
+            (KeyboardEventArgs args) => Session.InvokeEventAsync(() => handler(args)).AsTask());
+        SetAttribute("onkeydown", callback, line, isUnsafe: false);
     }
 
     public void OnSubmit(Func<ValueTask> handler, [CallerLineNumber] int line = 0)
@@ -154,6 +183,7 @@ public sealed class ElementBuilder : Ui
         if (cssBinding is not null && cssBinding.Variables.Count != 0)
         {
             Builder.AddAttribute(_elementCallsite.Sequence + 2, "data-zui-style", ParentNode);
+            Builder.AddAttribute(_elementCallsite.Sequence + 3, "data-zui-session", Session.Id);
         }
 
         if (cssBinding is not null && Session.Options.Css.CspMode == CssCspMode.Fast)
@@ -161,16 +191,27 @@ public sealed class ElementBuilder : Ui
             string style = cssBinding.CreateFastStyleAttribute();
             if (style.Length != 0)
             {
-                Builder.AddAttribute(_elementCallsite.Sequence + 3, "style", style);
+                Builder.AddAttribute(_elementCallsite.Sequence + 4, "style", style);
             }
+        }
+
+        if (_behaviors.Count == 0)
+        {
+            Session.ClearBehaviors(ParentNode);
+        }
+        else
+        {
+            Session.SetBehaviors(ParentNode, _behaviors.Values.ToArray());
+            Builder.AddAttribute(_elementCallsite.Sequence + 5, "data-zui-behavior-node", ParentNode);
+            Builder.AddAttribute(_elementCallsite.Sequence + 6, "data-zui-session", Session.Id);
         }
 
         if (Session.Options.IncludeDiagnosticMarkers)
         {
-            Builder.AddAttribute(_elementCallsite.Sequence + 4, "data-zui-node", ParentNode);
-            Builder.AddAttribute(_elementCallsite.Sequence + 5, "data-zui-source", _elementCallsite.StableId);
+            Builder.AddAttribute(_elementCallsite.Sequence + 7, "data-zui-node", ParentNode);
+            Builder.AddAttribute(_elementCallsite.Sequence + 8, "data-zui-source", _elementCallsite.StableId);
             Builder.AddAttribute(
-                _elementCallsite.Sequence + 6,
+                _elementCallsite.Sequence + 9,
                 "data-zui-namespace",
                 _tag.Namespace == DomNamespace.Svg ? "svg" : "html");
         }

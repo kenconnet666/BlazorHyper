@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Zui.Blazor;
+using Zui.Behaviors;
 using Zui.Components;
 using Zui.Css;
 using Zui.Reactivity;
@@ -37,6 +38,7 @@ public sealed class ZuiComponentTests
         services.AddScoped<CssRegistry>();
         services.AddScoped<ReactiveRuntime>();
         services.AddScoped<ICssBrowserBridge, NullBridge>();
+        services.AddScoped<IBehaviorBrowserBridge, NullBehaviorBridge>();
         services.AddZuiRuntime();
         await using ServiceProvider provider = services.BuildServiceProvider();
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
@@ -109,5 +111,17 @@ public sealed class ZuiComponentTests
 
         public ValueTask InitializeAsync(CancellationToken cancellationToken = default) =>
             ValueTask.CompletedTask;
+    }
+
+    private sealed class NullBehaviorBridge : IBehaviorBrowserBridge
+    {
+        public ValueTask SynchronizeAsync(
+            string sessionId,
+            IReadOnlyList<ZBehaviorNodeSnapshot> nodes,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeSessionAsync(
+            string sessionId,
+            CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 }

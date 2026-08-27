@@ -1204,6 +1204,14 @@ field.Use(
 
 Behavior 的 browser attachment、event、observer 和 JS reference 全部归 region/page/Fiber EffectScope 所有。
 
+实现基线（2026-08-28）：`Zui.Behaviors` 已提供 typed handle、渲染边界立即 JSON
+序列化、same-origin module registry、owner lease，以及浏览器端 mount/update/dispose。
+内置 AutoFocus、FocusTrap、EscapeKey 和 Portal 均由公开 `ElementBuilder.Behavior(...)`
+使用。Portal 明确采用 Web Top Layer（`dialog.showModal` / Popover API），禁止用
+`appendChild` 搬动 Blazor 管理的 DOM；真实 Chrome 验收已覆盖自动聚焦、`:modal`、
+焦点圈定、按钮/Escape 关闭及卸载无残留。CSS/Behavior DOM 定位同时加入 session ID，
+避免多个 `ZuiView` 使用相同 callsite/node ID 时互相命中。
+
 #### Provide/Inject 对应 Typed Scope Capability
 
 应用级：
