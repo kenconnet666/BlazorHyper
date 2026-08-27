@@ -51,6 +51,8 @@ public sealed class Ui
 - 重复节点必须有稳定 key；key 只参与同级 identity，不能泄漏业务秘密到 DOM marker。
 - Development DOM marker 包含 node/region/plugin/generation/style/source 的非敏感稳定 ID，Production 默认最小化。
 
+首个 DOM catalog 固定为 CC0-1.0 的 `@mdn/browser-compat-data` 8.0.13：生成 134 个 HTML element、63 个 SVG element（冲突项使用显式 `SVG_` 方法）和 147 个 HTML/SVG/ARIA attribute token。更新脚本校验 npm archive SHA-512 后才重写快照与访问器。
+
 ## 3. ElementBuilder
 
 ```csharp

@@ -1,0 +1,251 @@
+using Zui.Css;
+using Zui.Reactivity;
+
+namespace Zui.Blazor;
+
+public sealed record ZuiRenderOptions(
+    bool IncludeDiagnosticMarkers,
+    CssBuildOptions Css,
+    string? StyleNonce = null)
+{
+    public static ZuiRenderOptions Development { get; } =
+        new(true, CssBuildOptions.Default);
+
+    public static ZuiRenderOptions Production { get; } =
+        new(false, CssBuildOptions.Default);
+}
+
+public sealed class UiRenderSession : IDisposable
+{
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, CssNodeBinding> _cssBindings =
+        new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seenNodes = new(StringComparer.Ordinal);
+    private bool _rendering;
+    private int _disposed;
+
+    public UiRenderSession(
+        CssRegistry cssRegistry,
+        ReactiveRuntime reactiveRuntime,
+        ICssBrowserBridge cssBrowserBridge,
+        Func<Func<ValueTask>, ValueTask> dispatch,
+        ZuiRenderOptions? options = null,
+        string? id = null)
+    {
+        CssRegistry = cssRegistry ?? throw new ArgumentNullException(nameof(cssRegistry));
+        ReactiveRuntime = reactiveRuntime ?? throw new ArgumentNullException(nameof(reactiveRuntime));
+        CssBrowserBridge = cssBrowserBridge ?? throw new ArgumentNullException(nameof(cssBrowserBridge));
+        Dispatch = dispatch ?? throw new ArgumentNullException(nameof(dispatch));
+        Options = options ?? ZuiRenderOptions.Development;
+        Id = id ?? Guid.NewGuid().ToString("n");
+    }
+
+    public string Id { get; }
+    public CssRegistry CssRegistry { get; }
+    public ReactiveRuntime ReactiveRuntime { get; }
+    public ICssBrowserBridge CssBrowserBridge { get; }
+    public Func<Func<ValueTask>, ValueTask> Dispatch { get; }
+    public ZuiRenderOptions Options { get; }
+
+    public void BeginRender()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        lock (_gate)
+        {
+            if (_rendering)
+            {
+                throw new InvalidOperationException("A UI render session cannot render concurrently.");
+            }
+
+            _rendering = true;
+            _seenNodes.Clear();
+        }
+    }
+
+    public void EndRender()
+    {
+        List<CssNodeBinding> retired = [];
+        lock (_gate)
+        {
+            if (!_rendering)
+            {
+                throw new InvalidOperationException("No UI render is active.");
+            }
+
+            foreach ((string node, CssNodeBinding binding) in _cssBindings.ToArray())
+            {
+                if (_seenNodes.Contains(node))
+                {
+                    continue;
+                }
+
+                _cssBindings.Remove(node);
+                retired.Add(binding);
+            }
+
+            _rendering = false;
+        }
+
+        foreach (CssNodeBinding binding in retired)
+        {
+            binding.Retire(removeBrowserState: true);
+        }
+    }
+
+    internal CssNodeBinding SetCss(string nodeId, CssProgram program)
+    {
+        CssNodeBinding? previous;
+        CssTemplateLease template = CssRegistry.Acquire(program);
+        CssNodeBinding current = CssNodeBinding.Create(
+            template,
+            ReactiveRuntime,
+            CssBrowserBridge,
+            Dispatch,
+            Id,
+            nodeId);
+        lock (_gate)
+        {
+            EnsureRendering();
+            _seenNodes.Add(nodeId);
+            _cssBindings.TryGetValue(nodeId, out previous);
+            _cssBindings[nodeId] = current;
+        }
+
+        previous?.Retire(removeBrowserState: false);
+        return current;
+    }
+
+    public void ClearCss(string nodeId)
+    {
+        CssNodeBinding? previous;
+        lock (_gate)
+        {
+            EnsureRendering();
+            _seenNodes.Add(nodeId);
+            _cssBindings.Remove(nodeId, out previous);
+        }
+
+        previous?.Retire(removeBrowserState: true);
+    }
+
+    public async ValueTask InvokeEventAsync(Func<ValueTask> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        using ReactiveTransaction transaction = ReactiveRuntime.BeginTransaction("dom-event");
+        try
+        {
+            await handler().ConfigureAwait(false);
+        }
+        finally
+        {
+            transaction.Dispose();
+            await ReactiveRuntime.FlushAsync().ConfigureAwait(false);
+        }
+    }
+
+    public string GetStylesheet()
+    {
+        CssNodeBinding[] bindings;
+        lock (_gate)
+        {
+            bindings = [.. _cssBindings.Values];
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var css = new System.Text.StringBuilder();
+        foreach (CssNodeBinding binding in bindings)
+        {
+            if (seen.Add(binding.Template.Program.StructuralHash))
+            {
+                css.Append(binding.Template.Stylesheet);
+            }
+        }
+
+        if (Options.Css.CspMode == CssCspMode.Strict)
+        {
+            css.Append("@layer zui.instance{");
+            foreach (CssNodeBinding binding in bindings)
+            {
+                IReadOnlyDictionary<string, string> variables = binding.Variables;
+                if (variables.Count == 0)
+                {
+                    continue;
+                }
+
+                css.Append("[data-zui-style=\"")
+                    .Append(binding.NodeId)
+                    .Append("\"]{");
+                foreach ((string name, string value) in variables)
+                {
+                    css.Append(name).Append(':').Append(value).Append(';');
+                }
+
+                css.Append('}');
+            }
+
+            css.Append('}');
+        }
+
+        return css.ToString();
+    }
+
+    public async ValueTask SyncBrowserAsync(CancellationToken cancellationToken = default)
+    {
+        CssNodeBinding[] bindings;
+        lock (_gate)
+        {
+            bindings = [.. _cssBindings.Values];
+        }
+
+        foreach (CssNodeBinding binding in bindings)
+        {
+            IReadOnlyDictionary<string, string> variables = binding.Variables;
+            if (variables.Count == 0)
+            {
+                continue;
+            }
+
+            await CssBrowserBridge.QueueVariablesAsync(
+                    Id,
+                    binding.NodeId,
+                    binding.Mode,
+                    variables,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        CssNodeBinding[] bindings;
+        lock (_gate)
+        {
+            bindings = [.. _cssBindings.Values];
+            _cssBindings.Clear();
+            _seenNodes.Clear();
+            _rendering = false;
+        }
+
+        foreach (CssNodeBinding binding in bindings)
+        {
+            binding.Retire(removeBrowserState: true);
+        }
+
+        CssRegistry.ForgetOwner(Id);
+    }
+
+    private void EnsureRendering()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (!_rendering)
+        {
+            throw new InvalidOperationException("CSS can only be changed during a UI render.");
+        }
+    }
+
+}

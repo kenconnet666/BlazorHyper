@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Description>Blazor renderer and pure C# authoring surface for Zui.</Description>
+    <PackageId>Zui.Blazor</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Zui.Css\Zui.Css.csproj" />
+    <ProjectReference Include="..\Zui.Dom\Zui.Dom.csproj" />
+    <ProjectReference Include="..\Zui.Reactivity\Zui.Reactivity.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

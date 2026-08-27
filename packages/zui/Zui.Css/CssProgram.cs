@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Zui.Css.Metadata;
+using Zui.Reactivity;
 
 namespace Zui.Css;
 
@@ -165,7 +166,7 @@ internal static class CssProgramCompiler
                     canonical.Append("d|").Append(declaration.Property.Value).Append('|');
                     if (declaration.Value.IsDynamic)
                     {
-                        CssValue initial = declaration.Value.Evaluate();
+                        CssValue initial = Reactive.Untracked(declaration.Value.Evaluate);
                         int slotIndex = slots.Count;
                         var slot = new CssDynamicSlot(
                             slotIndex,
