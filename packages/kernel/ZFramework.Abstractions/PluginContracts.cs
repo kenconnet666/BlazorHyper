@@ -11,6 +11,17 @@ public interface IPlugin
         IPluginContext context,
         CancellationToken cancellationToken) =>
         ValueTask.FromResult(PluginHealth.Healthy());
+
+    ValueTask<PluginHotState?> CaptureHotStateAsync(
+        IPluginContext context,
+        CancellationToken cancellationToken) =>
+        ValueTask.FromResult<PluginHotState?>(null);
+
+    ValueTask RestoreHotStateAsync(
+        IPluginContext context,
+        PluginHotState state,
+        CancellationToken cancellationToken) =>
+        ValueTask.CompletedTask;
 }
 
 public interface IPluginContext
@@ -55,4 +66,12 @@ public sealed record PluginHealth(bool IsHealthy, string? Reason)
         new(false, !string.IsNullOrWhiteSpace(reason)
             ? reason
             : throw new ArgumentException("An unhealthy probe requires a reason.", nameof(reason)));
+}
+
+public sealed record PluginHotState(string SchemaVersion, System.Text.Json.Nodes.JsonObject Data)
+{
+    public PluginHotState DeepCopy() =>
+        new(
+            SchemaVersion,
+            Data.DeepClone().AsObject());
 }

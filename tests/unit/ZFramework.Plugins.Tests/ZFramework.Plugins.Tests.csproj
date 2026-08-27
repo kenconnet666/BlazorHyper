@@ -8,5 +8,10 @@
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\..\packages\kernel\ZFramework.Abstractions\ZFramework.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\packages\kernel\ZFramework.Plugins\ZFramework.Plugins.csproj" />
+    <ProjectReference Include="..\..\plugin-fixtures\ZFramework.TestPlugin.Contracts\ZFramework.TestPlugin.Contracts.csproj" />
+    <ProjectReference Include="..\..\plugin-fixtures\ZFramework.TestPlugin.V1\ZFramework.TestPlugin.V1.csproj"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\plugin-fixtures\ZFramework.TestPlugin.V2\ZFramework.TestPlugin.V2.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

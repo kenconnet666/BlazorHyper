@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ZFramework.TestPlugin</AssemblyName>
+    <RootNamespace>ZFramework.TestPlugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ZFramework.TestPlugin.Contracts\ZFramework.TestPlugin.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\packages\kernel\ZFramework.Abstractions\ZFramework.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

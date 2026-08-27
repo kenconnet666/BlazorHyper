@@ -12,6 +12,9 @@
     <Project Path="packages/zui/Zui.Reactivity/Zui.Reactivity.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.Contracts/ZFramework.TestPlugin.Contracts.csproj" />
+    <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V1/ZFramework.TestPlugin.V1.csproj" />
+    <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V2/ZFramework.TestPlugin.V2.csproj" />
     <Project Path="tests/unit/ZFramework.Plugins.Tests/ZFramework.Plugins.Tests.csproj" />
     <Project Path="tests/unit/Zui.Blazor.Tests/Zui.Blazor.Tests.csproj" />
     <Project Path="tests/unit/Zui.Css.Tests/Zui.Css.Tests.csproj" />

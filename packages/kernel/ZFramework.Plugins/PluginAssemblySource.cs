@@ -1,0 +1,150 @@
+using System.Reflection;
+using System.Runtime.Loader;
+using ZFramework.Abstractions;
+
+namespace ZFramework.Plugins;
+
+public static class PluginAssemblySource
+{
+    public static PluginCandidateSource Create(
+        PluginEntryId entryId,
+        string assemblyPath,
+        string entryType,
+        IEnumerable<string>? sharedAssemblies = null)
+    {
+        string fullPath = Path.GetFullPath(assemblyPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entryType);
+        string[] shared = (sharedAssemblies ?? [])
+            .Append(typeof(IPlugin).Assembly.GetName().Name!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return new PluginCandidateSource(
+            entryId,
+            (_, cancellationToken) => LoadAsync(fullPath, entryType, shared, cancellationToken));
+    }
+
+    private static ValueTask<PluginInstance> LoadAsync(
+        string assemblyPath,
+        string entryType,
+        IReadOnlyCollection<string> sharedAssemblies,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(assemblyPath))
+        {
+            throw new FileNotFoundException("Plugin entry assembly was not found.", assemblyPath);
+        }
+
+        var loadContext = new CollectiblePluginLoadContext(assemblyPath, sharedAssemblies);
+        var weakReference = new WeakReference(loadContext, trackResurrection: false);
+        try
+        {
+            Assembly assembly = loadContext.LoadFromAssemblyPath(assemblyPath);
+            Type type = assembly.GetType(entryType, throwOnError: true, ignoreCase: false)!;
+            if (!typeof(IPlugin).IsAssignableFrom(type) || type.IsAbstract || type.ContainsGenericParameters)
+            {
+                throw new InvalidOperationException(
+                    $"Plugin entry type '{entryType}' must be a concrete {typeof(IPlugin).FullName}.");
+            }
+
+            if (Activator.CreateInstance(type) is not IPlugin plugin)
+            {
+                throw new InvalidOperationException(
+                    $"Plugin entry type '{entryType}' requires a public parameterless constructor.");
+            }
+
+            return ValueTask.FromResult(
+                new PluginInstance(
+                    plugin,
+                    new PluginLoadContextLifetime(loadContext),
+                    weakReference));
+        }
+        catch
+        {
+            loadContext.Unload();
+            throw;
+        }
+    }
+}
+
+internal sealed class CollectiblePluginLoadContext : AssemblyLoadContext
+{
+    private readonly AssemblyDependencyResolver _resolver;
+    private readonly HashSet<string> _sharedAssemblies;
+
+    public CollectiblePluginLoadContext(
+        string mainAssemblyPath,
+        IEnumerable<string> sharedAssemblies)
+        : base($"BlazorHyper.Plugin:{Path.GetFileNameWithoutExtension(mainAssemblyPath)}:{Guid.NewGuid():n}",
+            isCollectible: true)
+    {
+        _resolver = new AssemblyDependencyResolver(mainAssemblyPath);
+        _sharedAssemblies = sharedAssemblies.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    protected override Assembly? Load(AssemblyName assemblyName)
+    {
+        if (assemblyName.Name is not null && _sharedAssemblies.Contains(assemblyName.Name))
+        {
+            return null;
+        }
+
+        string? path = _resolver.ResolveAssemblyToPath(assemblyName);
+        return path is null ? null : LoadFromAssemblyPath(path);
+    }
+
+    protected override nint LoadUnmanagedDll(string unmanagedDllName)
+    {
+        string? path = _resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
+        return path is null ? nint.Zero : LoadUnmanagedDllFromPath(path);
+    }
+}
+
+internal sealed class PluginLoadContextLifetime(AssemblyLoadContext loadContext) : IAsyncDisposable
+{
+    private AssemblyLoadContext? _loadContext = loadContext;
+
+    public ValueTask DisposeAsync()
+    {
+        Interlocked.Exchange(ref _loadContext, null)?.Unload();
+        return ValueTask.CompletedTask;
+    }
+}
+
+public static class PluginUnloadAudit
+{
+    public static async ValueTask<PluginUnloadAuditResult> WaitForCollectionAsync(
+        WeakReference reference,
+        int attempts = 10,
+        TimeSpan? delay = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (attempts <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(attempts));
+        }
+
+        TimeSpan pause = delay ?? TimeSpan.FromMilliseconds(10);
+        for (int attempt = 1; attempt <= attempts; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            if (!reference.IsAlive)
+            {
+                return new PluginUnloadAuditResult(true, attempt);
+            }
+
+            if (attempt != attempts)
+            {
+                await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return new PluginUnloadAuditResult(false, attempts);
+    }
+}
+
+public sealed record PluginUnloadAuditResult(bool Collected, int Attempts);

@@ -57,6 +57,7 @@ public sealed class PluginFiber
     public PluginProfileEntry Entry { get; }
     public PluginOwner Owner { get; }
     public IPlugin? Plugin { get; private set; }
+    public IPluginContext? Context { get; private set; }
     public IAsyncDisposable? GenerationLifetime { get; private set; }
     public WeakReference? UnloadReference { get; private set; }
     public PluginEffectScope Effects { get; }
@@ -110,6 +111,34 @@ public sealed class PluginFiber
             Plugin = instance.Plugin;
             GenerationLifetime = instance.Lifetime;
             UnloadReference = instance.UnloadReference;
+        }
+    }
+
+    internal PluginInstance DetachPlugin()
+    {
+        lock (_gate)
+        {
+            IPlugin plugin = Plugin ?? throw new InvalidOperationException("Plugin instance is not attached.");
+            var instance = new PluginInstance(plugin, GenerationLifetime, UnloadReference);
+            Plugin = null;
+            Context = null;
+            GenerationLifetime = null;
+            UnloadReference = null;
+            return instance;
+        }
+    }
+
+    internal void AttachContext(IPluginContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        lock (_gate)
+        {
+            if (Plugin is null || Context is not null || _state != PluginFiberState.Loading)
+            {
+                throw new InvalidOperationException("Plugin context can only be attached during loading.");
+            }
+
+            Context = context;
         }
     }
 

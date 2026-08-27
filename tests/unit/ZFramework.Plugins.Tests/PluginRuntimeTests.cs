@@ -310,6 +310,39 @@ public sealed class PluginRuntimeTests
         Assert.Contains(fiber.PendingReasons, static reason => reason.Code == "missing-plugin");
     }
 
+    [Fact]
+    public async Task Hot_state_restores_before_probation_and_restore_failure_keeps_old_generation()
+    {
+        await using var manager = new PluginGenerationManager(HostApi);
+        PluginProfileEntry v1Entry = Entry("stateful", version: "1.0.0");
+        var v1 = new HotStatePlugin();
+        await manager.ApplyAsync(
+            [v1Entry],
+            [Source(v1Entry, () => v1)],
+            cancellationToken: TestContext.Current.CancellationToken);
+        v1.Count = 42;
+
+        PluginProfileEntry v2Entry = Entry("stateful", version: "2.0.0");
+        var v2 = new HotStatePlugin();
+        PluginApplyResult restored = await manager.ApplyAsync(
+            [v2Entry],
+            [Source(v2Entry, () => v2)],
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(42, v2.Count);
+        Assert.Equal(PluginFiberState.Active, restored.Snapshot.Fibers[v2Entry.EntryId].State);
+
+        PluginRuntimeSnapshot lastKnownGood = manager.Current;
+        PluginProfileEntry v3Entry = Entry("stateful", version: "3.0.0");
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => manager.ApplyAsync(
+                    [v3Entry],
+                    [Source(v3Entry, () => new HotStatePlugin(failRestore: true))],
+                    cancellationToken: TestContext.Current.CancellationToken)
+                .AsTask());
+        Assert.Same(lastKnownGood, manager.Current);
+        Assert.Equal(42, v2.Count);
+    }
+
     private static PluginCandidateSource Source(
         PluginProfileEntry entry,
         Func<IPlugin> factory) =>
@@ -421,5 +454,38 @@ public sealed class PluginRuntimeTests
     {
         public ValueTask ConfigureAsync(IPluginContext context, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("candidate failed");
+    }
+
+    private sealed class HotStatePlugin(bool failRestore = false) : IPlugin
+    {
+        public int Count { get; set; }
+
+        public ValueTask ConfigureAsync(IPluginContext context, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+
+        public ValueTask<PluginHotState?> CaptureHotStateAsync(
+            IPluginContext context,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult<PluginHotState?>(
+                new PluginHotState(
+                    "1",
+                    new JsonObject
+                    {
+                        ["count"] = Count
+                    }));
+
+        public ValueTask RestoreHotStateAsync(
+            IPluginContext context,
+            PluginHotState state,
+            CancellationToken cancellationToken)
+        {
+            if (failRestore)
+            {
+                throw new InvalidOperationException("restore failed");
+            }
+
+            Count = state.Data["count"]?.GetValue<int>() ?? 0;
+            return ValueTask.CompletedTask;
+        }
     }
 }

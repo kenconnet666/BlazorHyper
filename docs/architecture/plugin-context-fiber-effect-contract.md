@@ -180,3 +180,5 @@ HostPlugin 可以修改 root DI、middleware、auth handler、EF model 或声明
 - Effect 全量回收；
 - 1000 次 reload 无持续 heap/handle/generation 目录增长；
 - production 包验证与 last-known-good 启动恢复。
+
+当前实现验收基线补充：V1/V2 fixture 使用相同程序集名、不同不可变目录和 collectible ALC；压力测试连续完成 1000 次 generation swap，并确认 999 个退休 ALC WeakReference 全部死亡。包验收覆盖确定性目录 SHA-256、ECDSA-P256-SHA256 信任者验证、原生 DLL policy、reparse point 与 ZIP path traversal 防护。

@@ -27,13 +27,15 @@ public sealed record PluginCandidateSource(
 public sealed record PluginApplyOptions(
     bool Development,
     TimeSpan DrainTimeout,
-    TimeSpan ProbationPeriod)
+    TimeSpan ProbationPeriod,
+    int UnloadAuditAttempts = 0,
+    int MaximumHotStateBytes = 1024 * 1024)
 {
     public static PluginApplyOptions DevelopmentDefault { get; } =
         new(true, TimeSpan.FromSeconds(5), TimeSpan.Zero);
 
     public static PluginApplyOptions ProductionDefault { get; } =
-        new(false, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2));
+        new(false, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2), 10);
 }
 
 public sealed class PluginRuntimeSnapshot
@@ -175,6 +177,14 @@ public sealed class PluginGenerationManager : IAsyncDisposable
 
             Dictionary<PluginEntryId, PluginCandidateSource> sourceMap = sources.ToDictionary(
                 static source => source.EntryId);
+            IReadOnlyDictionary<PluginEntryId, PluginHotState> hotStates =
+                await CaptureHotStateAsync(
+                        previous,
+                        graph,
+                        affected,
+                        applyOptions.MaximumHotStateBytes,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             var capabilityStore = new PluginCapabilityStore();
             capabilityStore.Import(previous.Capabilities, affected);
             var fibers = previous.Fibers
@@ -229,7 +239,17 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                         entry,
                         fiber.Effects,
                         capabilityStore);
+                    fiber.AttachContext(context);
                     await instance.Plugin.ConfigureAsync(context, cancellationToken).ConfigureAwait(false);
+                    if (hotStates.TryGetValue(entryId, out PluginHotState? state))
+                    {
+                        await instance.Plugin.RestoreHotStateAsync(
+                                context,
+                                state.DeepCopy(),
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
                     await instance.Plugin.StartAsync(context, cancellationToken).ConfigureAwait(false);
                     fiber.Transition(PluginFiberState.Probation);
 
@@ -302,8 +322,16 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                 throw new PluginSwapRollbackException(drainFailure);
             }
 
+            // The old capability snapshot owns implementation objects from the collectible
+            // generation. Drop the last-known-good local only after rollback is no longer
+            // possible and before the bounded unload audit begins.
+            previous = null!;
             IReadOnlyList<PluginRetirementFailure> retirementFailures =
-                await RetireAsync(retiring, cancellationToken).ConfigureAwait(false);
+                await RetireAsync(
+                        retiring,
+                        applyOptions.UnloadAuditAttempts,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             return new PluginApplyResult(
                 candidate,
                 affected.OrderBy(static id => id.Value, StringComparer.Ordinal).ToArray(),
@@ -341,7 +369,11 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                 fiber.Leases.BeginQuiescing();
             }
 
-            _ = await RetireAsync(fibers, CancellationToken.None).ConfigureAwait(false);
+            _ = await RetireAsync(
+                    fibers,
+                    unloadAuditAttempts: 0,
+                    cancellationToken: CancellationToken.None)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -378,6 +410,53 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         left.Manifest.ContentHash == right.Manifest.ContentHash &&
         left.Manifest.Grade == right.Manifest.Grade &&
         JsonNode.DeepEquals(left.Configuration, right.Configuration);
+
+    private static async ValueTask<IReadOnlyDictionary<PluginEntryId, PluginHotState>> CaptureHotStateAsync(
+        PluginRuntimeSnapshot previous,
+        PluginDependencyGraph next,
+        IReadOnlySet<PluginEntryId> affected,
+        int maximumBytes,
+        CancellationToken cancellationToken)
+    {
+        if (maximumBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        }
+
+        var states = new Dictionary<PluginEntryId, PluginHotState>();
+        foreach (PluginEntryId entryId in affected.OrderBy(static id => id.Value, StringComparer.Ordinal))
+        {
+            if (!next.Nodes.ContainsKey(entryId) ||
+                !previous.Fibers.TryGetValue(entryId, out PluginFiber? fiber) ||
+                fiber.State != PluginFiberState.Active ||
+                fiber.Plugin is null ||
+                fiber.Context is null)
+            {
+                continue;
+            }
+
+            PluginHotState? state = await fiber.Plugin.CaptureHotStateAsync(
+                    fiber.Context,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (state is null)
+            {
+                continue;
+            }
+
+            int bytes = System.Text.Encoding.UTF8.GetByteCount(state.Data.ToJsonString());
+            if (bytes > maximumBytes)
+            {
+                throw new PluginHotStateException(
+                    entryId,
+                    $"HotState payload is {bytes} bytes; limit is {maximumBytes} bytes.");
+            }
+
+            states.Add(entryId, state.DeepCopy());
+        }
+
+        return states;
+    }
 
     private static PluginGeneration NextGeneration(
         PluginRuntimeSnapshot previous,
@@ -421,7 +500,7 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                 }
             }
 
-            await DisposeFiberResourcesAsync(fiber, cancellationToken).ConfigureAwait(false);
+            _ = await DisposeFiberResourcesAsync(fiber, cancellationToken).ConfigureAwait(false);
             if (fiber.State == PluginFiberState.Failed)
             {
                 fiber.Transition(PluginFiberState.Disposed);
@@ -442,7 +521,7 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                 fiber.Transition(PluginFiberState.RollingBack);
             }
 
-            await DisposeFiberResourcesAsync(fiber, cancellationToken).ConfigureAwait(false);
+            _ = await DisposeFiberResourcesAsync(fiber, cancellationToken).ConfigureAwait(false);
             if (fiber.State == PluginFiberState.RollingBack)
             {
                 fiber.Transition(PluginFiberState.RolledBack, failure.ToString());
@@ -453,6 +532,7 @@ public sealed class PluginGenerationManager : IAsyncDisposable
 
     private static async ValueTask<IReadOnlyList<PluginRetirementFailure>> RetireAsync(
         IReadOnlyList<PluginFiber> fibers,
+        int unloadAuditAttempts,
         CancellationToken cancellationToken)
     {
         var failures = new List<PluginRetirementFailure>();
@@ -478,7 +558,24 @@ public sealed class PluginGenerationManager : IAsyncDisposable
             fiber.Transition(PluginFiberState.Unloading);
             try
             {
-                await DisposeFiberResourcesAsync(fiber, cancellationToken).ConfigureAwait(false);
+                WeakReference? unloadReference = await DisposeFiberResourcesAsync(
+                        fiber,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (unloadReference is not null && unloadAuditAttempts > 0)
+                {
+                    PluginUnloadAuditResult audit = await PluginUnloadAudit.WaitForCollectionAsync(
+                            unloadReference,
+                            unloadAuditAttempts,
+                            cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!audit.Collected)
+                    {
+                        throw new InvalidOperationException(
+                            $"Collectible plugin generation remained alive after {audit.Attempts} unload audit attempts.");
+                    }
+                }
+
                 fiber.Transition(PluginFiberState.Disposed);
             }
             catch (Exception exception)
@@ -491,7 +588,7 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         return failures;
     }
 
-    private static async ValueTask DisposeFiberResourcesAsync(
+    private static async ValueTask<WeakReference?> DisposeFiberResourcesAsync(
         PluginFiber fiber,
         CancellationToken cancellationToken)
     {
@@ -505,7 +602,8 @@ public sealed class PluginGenerationManager : IAsyncDisposable
             failures = [exception];
         }
 
-        if (fiber.Plugin is IAsyncDisposable disposablePlugin)
+        PluginInstance? instance = fiber.Plugin is null ? null : fiber.DetachPlugin();
+        if (instance?.Plugin is IAsyncDisposable disposablePlugin)
         {
             try
             {
@@ -518,11 +616,11 @@ public sealed class PluginGenerationManager : IAsyncDisposable
             }
         }
 
-        if (fiber.GenerationLifetime is not null)
+        if (instance?.Lifetime is not null)
         {
             try
             {
-                await fiber.GenerationLifetime.DisposeAsync().ConfigureAwait(false);
+                await instance.Lifetime.DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -535,6 +633,8 @@ public sealed class PluginGenerationManager : IAsyncDisposable
         {
             throw new AggregateException(failures);
         }
+
+        return instance?.UnloadReference;
     }
 }
 
@@ -563,6 +663,12 @@ public sealed class PluginSwapRollbackException(Exception cause)
 public sealed class HostGenerationRequiredException(PluginEntryId entryId)
     : InvalidOperationException(
         $"HostPlugin '{entryId}' changed and requires a host generation restart.")
+{
+    public PluginEntryId EntryId { get; } = entryId;
+}
+
+public sealed class PluginHotStateException(PluginEntryId entryId, string reason)
+    : InvalidOperationException($"Plugin '{entryId}' HotState failed: {reason}")
 {
     public PluginEntryId EntryId { get; } = entryId;
 }
