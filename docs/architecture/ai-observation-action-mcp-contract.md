@@ -14,6 +14,12 @@ PluginGenerationManager、PluginHostState、ZuiDiagnosticsRegistry、ZBehaviorRe
 PluginDevelopmentCoordinator 的 Snapshot API。STDIO MCP 是当前 Host `/mcp` 的 loopback
 薄代理，不再创建第二个空 PluginGenerationManager。
 
+N6 安全补充：HTTP `/mcp` 在 endpoint 之前强制校验实际 remote IP 为 loopback；浏览器携带
+`Origin` 时必须与 request scheme/host/port 完全同源。Observation 与 Action descriptor
+分别声明 request/response byte budget，平台在 handler 前拒绝超限请求，并在 transport
+序列化前统一 redaction/truncation。Production 配置非 Off 的 Dev Reflection 会在监听前
+fail-fast，不能以“未映射 endpoint 但后台服务仍注册”的方式静默降级。
+
 ## 1. 统一控制面
 
 MCP、内置 DevTools、CLI 和测试只能消费同一组 transport-neutral registry/snapshot；禁止各自通过反射拼装第二份运行时事实。

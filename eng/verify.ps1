@@ -50,7 +50,8 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Gitleaks found a secret or failed.' }
         trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 `
             --skip-dirs '**/bin' --skip-dirs '**/obj' --skip-dirs '.git' `
-            --skip-dirs 'TestResults' --no-progress --skip-version-check .
+            --skip-dirs 'artifacts' --skip-dirs 'TestResults' `
+            --no-progress --skip-version-check .
         if ($LASTEXITCODE -ne 0) { throw 'Trivy found a high/critical issue or failed.' }
     }
 }

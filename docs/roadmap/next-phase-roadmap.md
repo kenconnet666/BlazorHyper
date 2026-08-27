@@ -1,12 +1,17 @@
 # BlazorHyper 下一阶段实施路线
 
-> 状态：规划已认可，待讨论细化；尚未进入实现  
+> 状态：N1-N6 已实现并通过完整门禁；N7 尚未开始
 > 日期：2026-08-28  
-> 基线提交：f311bbe  
+> 起始基线提交：f311bbe
 > 范围：Web-first 真实宿主、热重载 Harness、MCP/AI 调试、生产插件运维、真实 Provider 验收  
 > 本文不授权在规划审阅完成前扩展 WebView 或大规模组件库
 
-## 1. 当前判断
+实施收口（2026-08-28）：N1-N6 的 Host、热重载、MCP、插件 Store、live provider、性能、
+安全与发布门已经完成。最终证据和可重复命令见
+`docs/acceptance/production-readiness-2026-08-28.md`。本路线正文保留实施前差距分析，作为
+决策背景；不应再把其中的“当前缺口”理解为当前仓库状态。
+
+## 1. 实施前判断（历史）
 
 BlazorHyper 当前已经具备较完整的库级基础：
 
@@ -672,11 +677,11 @@ Chrome、load、ALC leak、Redis/PostgreSQL 和安全扫描，再冻结 1.0 ABI�
 
 每次实现只运行相关测试；阶段结束运行阶段聚合门；里程碑结束才运行完整 Release gate。
 
-## 13. 当前建议冻结的决策
+## 13. 已落实的冻结决策
 
 1. 开发插件使用项目目录自动构建，生产使用签名不可变包，二者进入同一 PluginProfile。
 2. HTTP MCP 直接运行在 Web Host；STDIO 是当前 Host 的薄代理，不创建独立空运行时。
-3. 下一实施里程碑只做 N1 + N2：真实插件宿主和完整热重载。
+3. N1-N6 已完成；下一里程碑只能从 N7 的单一 WebView 切片开始。
 4. 业务作者零 Razor；框架内部保留 App.razor、Routes.razor 和 _Imports.razor。
 5. Home route adapter 由 Zui.Generators 生成，Error/NotFound 下沉为 ZFramework.Web 内建页面。
 6. route 元数据变化属于 Host restart；LivePlugin route contribution 属于 generation swap。
@@ -685,13 +690,12 @@ Chrome、load、ALC leak、Redis/PostgreSQL 和安全扫描，再冻结 1.0 ABI�
 9. ZUI 组件只在至少两个真实业务页面重复需要时增加。
 10. WebView 在 Web Host、HMR、MCP、Provider 和发布门完成后启动。
 
-## 14. 下一次讨论重点
+## 14. N7 开始前的讨论重点
 
-在进入实现前只需要继续讨论三个具体问题：
+N1-N6 不再等待设计讨论。开始 N7 前只讨论三个具体问题：
 
-1. ZPage<TState> 的最小公共 API，以及 route/query/loader 参数如何保持强类型；
-2. Development plugin profile 的配置格式：appsettings、独立 profile 文件，或两者组合；
-3. Host restart checkpoint 的第一版范围：只恢复 route/identity/HotState，还是同时包含
-   scroll/focus/form draft。
+1. 第一片选择 WPF WebView2 还是 MAUI BlazorWebView；
+2. 平台能力第一项选择 `IClipboard` 还是 `IFilePicker`；
+3. Web Host 与 WebView 的发布、更新、签名和诊断边界如何分别落地。
 
-除这三项外，其余方向可以按本文推荐方案直接实施。
+在作出这三个选择前，不同时启动 WPF、MAUI、WinForms，也不复制第二套组件库或 renderer。

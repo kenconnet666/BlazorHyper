@@ -4,6 +4,12 @@
 > 版本：0.1  
 > 适用范围：`Zui` 程序集中的 `Zui.Css` 与 `Zui.Css.Metadata` 命名空间、`Zui.Generators`
 
+实现补充（N6）：Development 保留 Fast CSS variable bridge；Production Host 强制 Strict
+模式。每个 HTML response 生成 32-byte nonce，并同时用于 CSP、ImportMap 和所有 SSR
+runtime stylesheet。render options 作为 Interactive Server 根参数传入 circuit，再通过
+级联值交给 `ZuiView`/`PluginOutlet`，避免新 circuit scope 丢失 document nonce。Strict
+浏览器更新使用 constructable stylesheet，ZUI 节点不写内联 `style` 属性。
+
 ## 1. 单一语义模型
 
 组件库预编译样式与用户运行时样式必须产生同一个 `CssProgram`，使用同一个 metadata catalog、canonical serializer、selector/at-rule model、theme token 和 ownership model。编译期生成器是优化路径，运行时 builder 是正确性后备；两者输出必须字节级 parity。

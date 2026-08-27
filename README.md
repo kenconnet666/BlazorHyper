@@ -26,7 +26,8 @@ dotnet watch --project .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj run
   `Zui.Generators`).
 - `packages/kernel|web|agent|providers|tooling`: non-UI framework packages grouped by responsibility.
 - `plugins`: independently reloadable plugin examples and shared contracts.
-- `tests/unit|integration|plugin-fixtures`: focused test projects and disposable plugin fixtures.
+- `tests/unit|integration|performance|plugin-fixtures`: focused tests, the N6 scale harness, and
+  disposable plugin fixtures.
 - `docs` and `eng`: architecture/acceptance contracts and repository automation.
 
 The former `BlazorHyper.Client` Razor library was removed: Interactive Server has no separately
@@ -40,6 +41,9 @@ Run the repository verification entrypoint:
 .\eng\verify.ps1
 .\eng\verify.ps1 -Security
 .\eng\verify.ps1 -Providers
+.\eng\verify.ps1 -Performance
+.\eng\verify.ps1 -ReleaseArtifacts
+.\eng\verify.ps1 -Security -Performance -ReleaseArtifacts -Providers
 ```
 
 ## Ordinary-C# reactivity
@@ -129,8 +133,10 @@ dotnet run --project .\apps\web\BlazorHyper.Web\BlazorHyper.Web.csproj `
   --BlazorHyper:DevReflection:Mode=Invoke
 ```
 
-Production does not register the MCP endpoint or Dev Reflection services. Remote reflection invoke
-is not a supported production capability.
+Development HTTP MCP accepts only loopback callers and same-origin browser requests. Production
+does not register the MCP endpoint or Dev Reflection services, and a non-Off Production reflection
+configuration fails before startup. Observation and Action request/response JSON is bounded before
+it crosses the transport-neutral control plane.
 
 ## External integration gates
 
@@ -158,4 +164,6 @@ containers/network/volumes without touching existing Docker resources.
 - [Runtime CSS contract](docs/architecture/runtime-css-contract.md)
 - [Plugin Context/Fiber/Effect contract](docs/architecture/plugin-context-fiber-effect-contract.md)
 - [AI/MCP contract](docs/architecture/ai-observation-action-mcp-contract.md)
+- [Performance gate](docs/development/performance.md)
+- [Release artifact gate](docs/development/release-gate.md)
 - [Production acceptance evidence](docs/acceptance/production-readiness-2026-08-28.md)
