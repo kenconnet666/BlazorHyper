@@ -8,7 +8,7 @@ namespace BlazorHyper.Web.Components.Pages;
 internal static class StatusView
 {
     public static void Compose(Ui ui, string title, string detail, string? requestId = null) =>
-        AppShell.Compose(ui, canvas => canvas.ZCard(card =>
+        ui.ZCard(card =>
         {
             card.Root.Css(css =>
             {
@@ -26,5 +26,5 @@ internal static class StatusView
                 content.A("返回首页", link =>
                     link.Attributes.Set(DomAttributeName.Unsafe("href"), "/"));
             }));
-        }));
+        });
 }

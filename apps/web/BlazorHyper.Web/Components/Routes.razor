@@ -2,7 +2,9 @@
         AdditionalAssemblies="_frameworkRouteAssemblies"
         NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" />
+        <ApplicationFrame>
+            <RouteView RouteData="routeData" />
+        </ApplicationFrame>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>

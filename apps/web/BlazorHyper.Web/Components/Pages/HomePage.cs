@@ -20,9 +20,9 @@ public sealed class HomePage : IZRoutePage<HomeState>
 {
     public HomeState CreateState(ZRoutePageContext context) => new();
 
-    public void Compose(Ui ui, HomeState state) => AppShell.Compose(ui, canvas =>
+    public void Compose(Ui ui, HomeState state)
     {
-        canvas.ZCard(card =>
+        ui.ZCard(card =>
         {
             card.Root.Css(css =>
             {
@@ -86,7 +86,7 @@ public sealed class HomePage : IZRoutePage<HomeState>
 
         if (state.DialogOpen)
         {
-            canvas.ZDialog(
+            ui.ZDialog(
                 "Behavior 生命周期验证",
                 open: true,
                 content: dialog => dialog.ZButton("关闭", button => button.Click = () =>
@@ -100,5 +100,5 @@ public sealed class HomePage : IZRoutePage<HomeState>
                     return ValueTask.CompletedTask;
                 });
         }
-    });
+    }
 }

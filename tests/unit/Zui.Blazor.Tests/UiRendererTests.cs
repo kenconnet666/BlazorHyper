@@ -102,6 +102,24 @@ public sealed class UiRendererTests
     }
 
     [Fact]
+    public async Task Render_fragment_can_be_composed_inside_a_typed_ui_tree()
+    {
+        await using TestHost host = CreateHost();
+        RenderFragment fragment = builder =>
+        {
+            builder.OpenElement(0, "strong");
+            builder.AddContent(1, "Route content");
+            builder.CloseElement();
+        };
+        HtmlRootComponent root = await host.RenderAsync(
+            new RenderState(),
+            ui => ui.DIV(container => container.FRAGMENT(fragment)));
+
+        Assert.Contains("<div", await host.HtmlAsync(root), StringComparison.Ordinal);
+        Assert.Contains("<strong>Route content</strong>", await host.HtmlAsync(root), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Ordinary_property_change_updates_markup_without_rule_growth()
     {
         await using TestHost host = CreateHost();

@@ -46,6 +46,12 @@ public partial class Ui
         Emit(() => Builder.AddContent(line, text));
     }
 
+    public void FRAGMENT(RenderFragment content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Emit(() => content(Builder));
+    }
+
     public void REACTIVE(
         string id,
         Action<Ui> compose,

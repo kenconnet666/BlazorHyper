@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
 
@@ -100,6 +103,13 @@ public sealed record PluginHostSnapshot(
     PluginHostStatus Status,
     long Revision,
     IReadOnlyList<PluginEntryId> Entries,
+    DateTimeOffset CapturedAt,
+    string? Failure);
+
+public sealed record PluginHostHealthDocument(
+    string Status,
+    long Revision,
+    IReadOnlyList<string> Entries,
     DateTimeOffset CapturedAt,
     string? Failure);
 
@@ -206,5 +216,30 @@ public static class PluginHostServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, PluginHostService>());
         return services;
+    }
+}
+
+public static class PluginHostEndpointExtensions
+{
+    public static IEndpointConventionBuilder MapPluginHostHealth(
+        this IEndpointRouteBuilder endpoints,
+        string pattern = "/health/plugins")
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        return endpoints.MapGet(pattern, (PluginHostState state) =>
+        {
+            PluginHostSnapshot snapshot = state.Snapshot();
+            int statusCode = snapshot.Status == PluginHostStatus.Active
+                ? StatusCodes.Status200OK
+                : StatusCodes.Status503ServiceUnavailable;
+            return Results.Json(
+                new PluginHostHealthDocument(
+                    snapshot.Status.ToString(),
+                    snapshot.Revision,
+                    snapshot.Entries.Select(static entry => entry.Value).ToArray(),
+                    snapshot.CapturedAt,
+                    snapshot.Failure),
+                statusCode: statusCode);
+        });
     }
 }

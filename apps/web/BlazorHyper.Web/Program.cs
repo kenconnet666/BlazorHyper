@@ -64,6 +64,7 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.MapStaticAssets();
 app.MapPluginApiGateway();
 app.MapPluginAssets();
+app.MapPluginHostHealth().ExcludeFromDescription();
 
 if (app.Environment.IsDevelopment())
 {
