@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup>
+  <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\plugins\Auth\ZFramework.Sample.Auth\ZFramework.Sample.Auth.csproj" />
+    <ProjectReference Include="..\..\..\plugins\Crm\ZFramework.Sample.Crm\ZFramework.Sample.Crm.csproj" />
+    <ProjectReference Include="..\..\..\plugins\Approval\ZFramework.Sample.Approval\ZFramework.Sample.Approval.csproj" />
+    <ProjectReference Include="..\..\..\packages\kernel\ZFramework.Plugins\ZFramework.Plugins.csproj" />
+  </ItemGroup>
+</Project>

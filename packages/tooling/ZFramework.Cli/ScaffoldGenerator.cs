@@ -256,7 +256,8 @@ public static partial class ScaffoldGenerator
 
         string gradeProperty = pluginGrade is null
             ? string.Empty
-            : $"    <BlazorHyperPluginGrade>{SecurityElement.Escape(pluginGrade)}</BlazorHyperPluginGrade>{Environment.NewLine}";
+            : $"    <BlazorHyperPluginGrade>{SecurityElement.Escape(pluginGrade)}</BlazorHyperPluginGrade>{Environment.NewLine}" +
+              $"    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>{Environment.NewLine}";
         string visibleProperty = pluginGrade is null
             ? string.Empty
             : $$"""

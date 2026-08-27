@@ -15,6 +15,7 @@
     <Project Path="packages/web/ZFramework.Web.DevServer/ZFramework.Web.DevServer.csproj" />
     <Project Path="packages/providers/ZFramework.Cluster/ZFramework.Cluster.csproj" />
     <Project Path="packages/providers/ZFramework.Redis/ZFramework.Redis.csproj" />
+    <Project Path="packages/providers/ZFramework.Postgres/ZFramework.Postgres.csproj" />
     <Project Path="packages/zui/Zui.Blazor/Zui.Blazor.csproj" />
     <Project Path="packages/zui/Zui.Behaviors/Zui.Behaviors.csproj" />
     <Project Path="packages/zui/Zui.Components/Zui.Components.csproj" />
@@ -23,8 +24,16 @@
     <Project Path="packages/zui/Zui.Dom/Zui.Dom.csproj" />
     <Project Path="packages/zui/Zui.Reactivity/Zui.Reactivity.csproj" />
   </Folder>
+  <Folder Name="/plugins/">
+    <Project Path="plugins/contracts/ZFramework.Sample.Contracts/ZFramework.Sample.Contracts.csproj" />
+    <Project Path="plugins/Auth/ZFramework.Sample.Auth/ZFramework.Sample.Auth.csproj" />
+    <Project Path="plugins/Crm/ZFramework.Sample.Crm/ZFramework.Sample.Crm.csproj" />
+    <Project Path="plugins/Approval/ZFramework.Sample.Approval/ZFramework.Sample.Approval.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/integration/ZFramework.Redis.Tests/ZFramework.Redis.Tests.csproj" />
+    <Project Path="tests/integration/ZFramework.Postgres.Tests/ZFramework.Postgres.Tests.csproj" />
+    <Project Path="tests/integration/ZFramework.Sample.VerticalSlice.Tests/ZFramework.Sample.VerticalSlice.Tests.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.Contracts/ZFramework.TestPlugin.Contracts.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V1/ZFramework.TestPlugin.V1.csproj" />
     <Project Path="tests/plugin-fixtures/ZFramework.TestPlugin.V2/ZFramework.TestPlugin.V2.csproj" />

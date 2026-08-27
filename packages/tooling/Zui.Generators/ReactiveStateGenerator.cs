@@ -12,6 +12,10 @@ namespace Zui.Generators;
 [Generator(LanguageNames.CSharp)]
 public sealed class ReactiveStateGenerator : IIncrementalGenerator
 {
+    private static readonly SymbolDisplayFormat TypeDisplayFormat =
+        SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
+            SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions |
+            SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
     private const string ReactivePropertyAttribute =
         "Zui.Reactivity.ReactivePropertyAttribute";
     private const string ReactiveComputedAttribute =
@@ -143,7 +147,7 @@ public sealed class ReactiveStateGenerator : IIncrementalGenerator
                     new ReactivePropertyModel(
                         field.Name,
                         propertyName,
-                        field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                        field.Type.ToDisplayString(TypeDisplayFormat)));
             }
 
             var computedProperties = new List<ReactiveComputedModel>();
@@ -180,7 +184,7 @@ public sealed class ReactiveStateGenerator : IIncrementalGenerator
                 computedProperties.Add(
                     new ReactiveComputedModel(
                         property.Name,
-                        property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        property.Type.ToDisplayString(TypeDisplayFormat),
                         methods[0].Name,
                         GetAccessibility(property.DeclaredAccessibility)));
             }

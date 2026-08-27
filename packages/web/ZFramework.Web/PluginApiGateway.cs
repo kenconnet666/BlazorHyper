@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
 
@@ -10,12 +12,16 @@ namespace ZFramework.Web;
 public sealed record PluginApiRegistration(
     string Method,
     PluginRoutePattern Pattern,
-    Func<PluginApiContext, ValueTask<IResult>> Handler);
+    Func<PluginApiContext, ValueTask<IResult>> Handler)
+{
+    public IReadOnlySet<PermissionId> RequiredPermissions { get; init; } = new HashSet<PermissionId>();
+}
 
 public sealed record PluginApiContext(
     HttpContext HttpContext,
     PluginOwner Owner,
     IReadOnlyDictionary<string, string> RouteValues,
+    long SnapshotRevision,
     CancellationToken CancellationToken);
 
 public static class PluginApiContributions
@@ -27,7 +33,8 @@ public static class PluginApiContributions
         ContributionId id,
         string method,
         PluginRoutePattern pattern,
-        Func<PluginApiContext, ValueTask<IResult>> handler)
+        Func<PluginApiContext, ValueTask<IResult>> handler,
+        IReadOnlySet<PermissionId>? requiredPermissions = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
@@ -36,7 +43,70 @@ public static class PluginApiContributions
         return context.Contributions.Add(
             Catalog,
             id,
-            new PluginApiRegistration(method.ToUpperInvariant(), pattern, handler));
+            new PluginApiRegistration(method.ToUpperInvariant(), pattern, handler)
+            {
+                RequiredPermissions = requiredPermissions ?? new HashSet<PermissionId>()
+            });
+    }
+
+    public static EffectRegistration AddJsonAction<TCommand, TResult>(
+        this IPluginContext context,
+        ContributionId id,
+        PluginRoutePattern pattern,
+        PageAction<TCommand, TResult> action,
+        JsonTypeInfo<TCommand> commandTypeInfo,
+        JsonTypeInfo<PageActionResult<TResult>> resultTypeInfo,
+        IReadOnlySet<PermissionId>? requiredPermissions = null)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(commandTypeInfo);
+        ArgumentNullException.ThrowIfNull(resultTypeInfo);
+        return context.AddApi(
+            id,
+            "POST",
+            pattern,
+            async api =>
+            {
+                TCommand? command;
+                try
+                {
+                    command = await api.HttpContext.Request.ReadFromJsonAsync(
+                        commandTypeInfo,
+                        api.CancellationToken);
+                }
+                catch (JsonException)
+                {
+                    return Results.BadRequest(new { code = "invalid_json" });
+                }
+                if (command is null) return Results.BadRequest(new { code = "missing_command" });
+
+                var page = new PageContext(
+                    api.Owner,
+                    new PluginRouteId(id.Value),
+                    api.RouteValues,
+                    api.SnapshotRevision,
+                    api.CancellationToken);
+                PageActionResult<TResult> result = await action.ExecuteAsync(
+                    command,
+                    new PageActionContext(
+                        page,
+                        api.HttpContext.TraceIdentifier,
+                        api.HttpContext.Request.Headers["Idempotency-Key"].FirstOrDefault(),
+                        api.CancellationToken));
+                if (result.Status == PageActionStatus.Redirect)
+                {
+                    return Results.Redirect(result.RedirectLocation!, permanent: false, preserveMethod: false);
+                }
+                int status = result.Status switch
+                {
+                    PageActionStatus.Succeeded => StatusCodes.Status200OK,
+                    PageActionStatus.ValidationFailed => StatusCodes.Status400BadRequest,
+                    PageActionStatus.Conflict => StatusCodes.Status409Conflict,
+                    _ => StatusCodes.Status500InternalServerError
+                };
+                return Results.Json(result, resultTypeInfo, statusCode: status);
+            },
+            requiredPermissions);
     }
 }
 
@@ -80,6 +150,17 @@ public static class PluginApiGatewayEndpointExtensions
                     return;
                 }
 
+                IPluginAuthorizationService authorization =
+                    context.RequestServices.GetRequiredService<IPluginAuthorizationService>();
+                if (!await authorization.AuthorizeAsync(
+                        context.User,
+                        selected.Value.RequiredPermissions,
+                        context.RequestAborted))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+
                 await using PluginGenerationLease lease = fiber.Leases.Acquire(
                     PluginLeaseKind.ApiRequest,
                     context.TraceIdentifier,
@@ -89,6 +170,7 @@ public static class PluginApiGatewayEndpointExtensions
                         context,
                         selected.Owner,
                         values,
+                        snapshot.Revision,
                         context.RequestAborted));
                 await result.ExecuteAsync(context);
             });

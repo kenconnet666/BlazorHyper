@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><Description>Stable contracts shared by the Auth, CRM, and Approval vertical-slice plugins.</Description></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\..\..\packages\kernel\ZFramework.Abstractions\ZFramework.Abstractions.csproj" /></ItemGroup>
+</Project>

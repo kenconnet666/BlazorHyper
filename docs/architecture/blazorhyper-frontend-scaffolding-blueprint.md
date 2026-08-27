@@ -1831,6 +1831,13 @@ Action：
 - 无 circuit 时可通过普通 POST progressive fallback；
 - WebView 可由 generator 生成 HTTP/IPC proxy。
 
+实现基线（2026-08-28）：`PageLoader<T>` / `PageAction<TCommand,TResult>` 已提供 blocking/
+background load mode、timeout/cancellation、ETag、local redirect、结构化 error、validation、
+conflict、idempotency key 和 source-generated JSON gateway。`PermissionId`、permission/navigation
+contribution 与 claims authorization 共用同一 snapshot；PluginOutlet 和 API Gateway 都在取得
+generation lease 前授权，认证状态变化会重新评估当前页面。普通 C# Interactive Server action
+和 progressive POST 使用同一 `PageAction`，表单事件默认阻止浏览器重复提交但可显式关闭。
+
 ### 10.3 Plugin API Gateway
 
 稳定 endpoint：
@@ -3313,6 +3320,16 @@ Approval
 ### 阶段 R4：全栈 CRM Slice
 
 验证真实表单、权限、数据库、近缓存、action、reload 和 rollback。
+
+实现基线（2026-08-28）：仓库已包含稳定 sample contracts 与
+`Auth → CRM → optional Approval` 三个单包 LivePlugin。CRM 默认内存运行，可配置 Npgsql
+10.0.3 与 Redis Near Cache；提供真实 ZUI 表单/表格、typed loader/action、幂等创建、
+permission/navigation、generated JSON、checksummed migration contribution。纵向测试通过
+generated manifest 启动三插件、SSR CRM 页面、匿名拒绝、幂等 action、缓存读取，并验证 CRM
+变化只保留 Auth、级联重载 CRM/Approval 且无 retirement failure。PostgreSQL runner 使用
+transaction advisory lock、checksum drift、additive/destructive gate 和原子 ledger；真实
+PostgreSQL/Redis 分别由 `BLAZORHYPER_POSTGRES_TEST` / `BLAZORHYPER_REDIS_TEST` 环境门控制，
+未提供时明确计为 skipped。
 
 ### 阶段 R5：AI/MCP/DevTools Slice
 

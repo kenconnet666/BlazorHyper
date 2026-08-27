@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup><PackageReference Include="xunit.v3" /><PackageReference Include="Npgsql" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="..\..\..\packages\providers\ZFramework.Postgres\ZFramework.Postgres.csproj" /></ItemGroup>
+</Project>

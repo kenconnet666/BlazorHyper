@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
 using ZFramework.Abstractions;
 using ZFramework.Plugins;
 using Zui.Blazor;
@@ -12,10 +15,15 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
     private IDisposable? _subscription;
     private PluginPageSession? _session;
     private TaskCompletionSource? _pendingRenderAcknowledgement;
+    private AuthenticationStateProvider? _authentication;
     private bool _notFound;
+    private bool _forbidden;
 
     [Inject]
     public PluginGenerationManager Generations { get; set; } = null!;
+
+    [Inject]
+    public IServiceProvider Services { get; set; } = null!;
 
     [Parameter, EditorRequired]
     public string Path { get; set; } = "/";
@@ -23,6 +31,11 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
     protected override void OnInitialized()
     {
         _subscription = Generations.Subscribe(OnSnapshotChangedAsync);
+        _authentication = Services.GetService<AuthenticationStateProvider>();
+        if (_authentication is not null)
+        {
+            _authentication.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        }
     }
 
     protected override async Task OnParametersSetAsync()
@@ -35,6 +48,16 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
+        if (_forbidden)
+        {
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "role", "alert");
+            builder.AddAttribute(2, "data-plugin-route-forbidden", Path);
+            builder.AddContent(3, "You do not have permission to view this plugin page.");
+            builder.CloseElement();
+            return;
+        }
+
         if (_notFound || _session is null)
         {
             builder.OpenElement(0, "div");
@@ -103,16 +126,36 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
             }
 
             _notFound = true;
+            _forbidden = false;
             return changed;
         }
 
         PluginContribution<PluginPageRegistration> registration = match.Registration;
+        ClaimsPrincipal principal = await GetPrincipalAsync().ConfigureAwait(false);
+        IPluginAuthorizationService authorization = Services.GetRequiredService<IPluginAuthorizationService>();
+        if (!await authorization.AuthorizeAsync(
+                principal,
+                registration.Value.Descriptor.RequiredPermissions,
+                cancellationToken).ConfigureAwait(false))
+        {
+            bool changed = !_forbidden || _session is not null;
+            if (_session is not null)
+            {
+                _retired.Add(_session);
+                _session = null;
+            }
+            _notFound = false;
+            _forbidden = true;
+            return changed;
+        }
+
         if (_session is not null &&
             _session.Owner == registration.Owner &&
             _session.RouteId == registration.Value.Descriptor.Id &&
             RouteValuesEqual(_session.RouteValues, match.Values))
         {
             _notFound = false;
+            _forbidden = false;
             return false;
         }
 
@@ -165,6 +208,7 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
 
         _session = next;
         _notFound = false;
+        _forbidden = false;
         if (!requireRenderAcknowledgement)
         {
             PluginPageSession[] retired = [.. _retired];
@@ -178,10 +222,36 @@ public sealed class PluginOutlet : ComponentBase, IAsyncDisposable
         return true;
     }
 
+    private async ValueTask<ClaimsPrincipal> GetPrincipalAsync()
+    {
+        AuthenticationStateProvider? provider = Services.GetService<AuthenticationStateProvider>();
+        return provider is null
+            ? new ClaimsPrincipal(new ClaimsIdentity())
+            : (await provider.GetAuthenticationStateAsync().ConfigureAwait(false)).User;
+    }
+
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> stateTask)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await stateTask;
+            await SwitchCoreAsync(
+                Generations.Current,
+                CancellationToken.None,
+                requireRenderAcknowledgement: true);
+            StateHasChanged();
+        });
+    }
+
     public async ValueTask DisposeAsync()
     {
         _subscription?.Dispose();
         _subscription = null;
+        if (_authentication is not null)
+        {
+            _authentication.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+            _authentication = null;
+        }
         Interlocked.Exchange(ref _pendingRenderAcknowledgement, null)?.TrySetCanceled();
         if (_session is not null)
         {

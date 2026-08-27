@@ -14,7 +14,21 @@ public static class PluginAssemblySource
     {
         string fullPath = Path.GetFullPath(assemblyPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(entryType);
-        string[] shared = (sharedAssemblies ?? [])
+        string? mainAssemblyName = AssemblyName.GetAssemblyName(fullPath).Name;
+        IEnumerable<string> defaultShared = AssemblyLoadContext.Default.Assemblies
+            .Select(static assembly => assembly.GetName().Name)
+            .OfType<string>()
+            .Where(name => !string.Equals(name, mainAssemblyName, StringComparison.OrdinalIgnoreCase) &&
+                           IsStableApiAssembly(name));
+        IEnumerable<string> packagedFrameworkApis = Directory
+            .EnumerateFiles(Path.GetDirectoryName(fullPath)!, "*.dll", SearchOption.TopDirectoryOnly)
+            .Select(TryGetAssemblyName)
+            .OfType<string>()
+            .Where(name => !string.Equals(name, mainAssemblyName, StringComparison.OrdinalIgnoreCase) &&
+                           IsStableApiAssembly(name));
+        string[] shared = defaultShared
+            .Concat(packagedFrameworkApis)
+            .Concat(sharedAssemblies ?? [])
             .Append(typeof(IPlugin).Assembly.GetName().Name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -23,6 +37,25 @@ public static class PluginAssemblySource
             entryId,
             (owner, cancellationToken) => LoadAsync(fullPath, entryType, shared, owner, cancellationToken));
     }
+
+    private static string? TryGetAssemblyName(string path)
+    {
+        try { return AssemblyName.GetAssemblyName(path).Name; }
+        catch (BadImageFormatException) { return null; }
+    }
+
+    private static bool IsStableApiAssembly(string name) =>
+        name is "ZFramework.Abstractions" or
+            "ZFramework.Web" or
+            "ZFramework.Observability" or
+            "ZFramework.Postgres" or
+            "Zui.Blazor" or
+            "Zui.Reactivity" or
+            "Zui.Css" or
+            "Zui.Css.Metadata" or
+            "Zui.Dom" or
+            "Zui.Behaviors" ||
+        name.EndsWith(".Contracts", StringComparison.Ordinal);
 
     private static ValueTask<PluginInstance> LoadAsync(
         string assemblyPath,

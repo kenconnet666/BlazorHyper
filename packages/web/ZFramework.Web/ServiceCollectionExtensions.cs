@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(_ => new PluginGenerationManager(hostApi));
+        services.TryAddSingleton<IPluginAuthorizationService, ClaimsPluginAuthorizationService>();
         return services;
     }
 }

@@ -36,7 +36,10 @@ public readonly record struct PluginRouteId
 public sealed record PluginPageDescriptor(
     PluginRouteId Id,
     PluginRoutePattern Pattern,
-    string Title);
+    string Title)
+{
+    public IReadOnlySet<PermissionId> RequiredPermissions { get; init; } = new HashSet<PermissionId>();
+}
 
 public sealed record PluginPageRegistration(
     PluginPageDescriptor Descriptor,

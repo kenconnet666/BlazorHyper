@@ -14,11 +14,16 @@ public sealed class ReactiveStateTests
 
         state.Search = "Ada";
         state.Count = 3;
+        state.Error = "failed";
+        state.Error = null;
 
         Assert.Equal("Ada", state.Search);
         Assert.Equal(3, state.Count);
         Assert.Equal(6, state.DoubleCount);
-        Assert.Equal([nameof(TestState.Search), nameof(TestState.Count)], changes);
+        Assert.Null(state.Error);
+        Assert.Equal(
+            [nameof(TestState.Search), nameof(TestState.Count), nameof(TestState.Error), nameof(TestState.Error)],
+            changes);
         Assert.DoesNotContain(
             typeof(TestState).GetProperties(),
             static property => property.Name == "Value");
@@ -303,6 +308,9 @@ public sealed partial class TestState : ReactiveObject
 
     [ReactiveProperty]
     private int _right = 2;
+
+    [ReactiveProperty]
+    private string? _error;
 
     [ReactiveComputed(nameof(ComputeDoubleCount))]
     public partial int DoubleCount { get; }

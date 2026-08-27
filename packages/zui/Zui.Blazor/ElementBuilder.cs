@@ -21,6 +21,8 @@ public sealed class ElementBuilder : Ui
     private readonly Dictionary<string, ZBehaviorAttachment> _behaviors = new(StringComparer.Ordinal);
     private CssBuilder? _css;
     private UiCallsite? _cssCallsite;
+    private bool _preventSubmitDefault;
+    private int _submitSequence;
     private bool _committed;
 
     internal ElementBuilder(
@@ -130,13 +132,18 @@ public sealed class ElementBuilder : Ui
         SetAttribute("onkeydown", callback, line, isUnsafe: false);
     }
 
-    public void OnSubmit(Func<ValueTask> handler, [CallerLineNumber] int line = 0)
+    public void OnSubmit(
+        Func<ValueTask> handler,
+        bool preventDefault = true,
+        [CallerLineNumber] int line = 0)
     {
         ArgumentNullException.ThrowIfNull(handler);
         EventCallback callback = EventCallback.Factory.Create(
             EventReceiver,
             () => Session.InvokeEventAsync(handler).AsTask());
         SetAttribute("onsubmit", callback, line, isUnsafe: false);
+        _preventSubmitDefault = preventDefault;
+        _submitSequence = line;
     }
 
     internal void SetAttribute(
@@ -173,6 +180,11 @@ public sealed class ElementBuilder : Ui
             {
                 Builder.AddAttribute(attribute.Sequence, attribute.Name, attribute.Value);
             }
+        }
+
+        if (_preventSubmitDefault)
+        {
+            Builder.AddEventPreventDefaultAttribute(_submitSequence + 1, "onsubmit", true);
         }
 
         if (_classes.Count != 0)

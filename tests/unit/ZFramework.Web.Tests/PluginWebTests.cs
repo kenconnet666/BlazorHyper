@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.HtmlRendering;
@@ -82,6 +83,7 @@ public sealed class PluginWebTests
         services.AddScoped<ReactiveRuntime>(_ => new ReactiveRuntime(new ManualDispatcher()));
         services.AddScoped<ICssBrowserBridge, NullBrowserBridge>();
         services.AddScoped<IBehaviorBrowserBridge, NullBehaviorBridge>();
+        services.AddSingleton<IPluginAuthorizationService, ClaimsPluginAuthorizationService>();
         services.AddZuiRuntime();
         services.AddSingleton(new PluginGenerationManager(HostApi));
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -109,6 +111,83 @@ public sealed class PluginWebTests
         Assert.Contains(">Customer</h1>", html, StringComparison.Ordinal);
         Assert.Contains(">42</span>", html, StringComparison.Ordinal);
         Assert.Single(manager.Current.Fibers[crm.EntryId].Leases.Snapshot().Active);
+    }
+
+    [Fact]
+    public async Task Page_loaders_actions_and_permission_filtered_navigation_are_typed()
+    {
+        PluginOwner owner = new(
+            new PluginEntryId("crm"),
+            new PluginGeneration(1),
+            FiberId.New());
+        var page = new PageContext(
+            owner,
+            new PluginRouteId("crm.customer"),
+            new Dictionary<string, string> { ["id"] = "42" },
+            7,
+            TestContext.Current.CancellationToken);
+        PageLoader<string> loader = PageLoader<string>.Create(context =>
+            ValueTask.FromResult(PageLoadResult<string>.Loaded(
+                "customer-" + context.Page.RouteValues["id"],
+                "etag-42")));
+        PageLoadResult<string> loaded = await loader.LoadAsync(
+            new PageLoadContext(page, new Dictionary<string, IReadOnlyList<string>>(),
+                new Dictionary<string, string>(), TestContext.Current.CancellationToken));
+        Assert.Equal(PageLoadStatus.Loaded, loaded.Status);
+        Assert.Equal("customer-42", loaded.Data);
+        Assert.Equal("etag-42", loaded.ETag);
+        Assert.Throws<ArgumentException>(() => PageLoadResult<string>.Redirect("https://example.invalid"));
+
+        PageAction<string, int> action = PageAction<string, int>.Create((command, _) =>
+            ValueTask.FromResult(string.IsNullOrWhiteSpace(command)
+                ? PageActionResult<int>.ValidationFailed(
+                    [new PageValidationError("name", "required", "Name is required.")])
+                : PageActionResult<int>.Succeeded(command.Length)));
+        PageActionResult<int> invalid = await action.ExecuteAsync(
+            string.Empty,
+            new PageActionContext(page, "test", "idem-1", TestContext.Current.CancellationToken));
+        Assert.Equal(PageActionStatus.ValidationFailed, invalid.Status);
+        Assert.Equal("name", Assert.Single(invalid.ValidationErrors).Field);
+        Assert.Equal(
+            3,
+            (await action.ExecuteAsync(
+                "Ada",
+                new PageActionContext(page, "test", "idem-2", TestContext.Current.CancellationToken))).Value);
+
+        var authorization = new ClaimsPluginAuthorizationService();
+        var required = new HashSet<PermissionId> { new("crm.read") };
+        var granted = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("permission", "crm.read")],
+            authenticationType: "test"));
+        Assert.True(await authorization.AuthorizeAsync(
+            granted,
+            required,
+            TestContext.Current.CancellationToken));
+        Assert.False(await authorization.AuthorizeAsync(
+            new ClaimsPrincipal(new ClaimsIdentity()),
+            required,
+            TestContext.Current.CancellationToken));
+
+        await using var manager = new PluginGenerationManager(HostApi);
+        PluginProfileEntry shell = Entry("shell", "1.0.0");
+        await manager.ApplyAsync(
+            [shell],
+            [Source(shell, static () => new ShellPlugin())],
+            cancellationToken: TestContext.Current.CancellationToken);
+        IReadOnlyList<PluginContribution<PluginNavigationItem>> anonymous =
+            await PluginShellContributions.VisibleNavigationAsync(
+                manager.Current,
+                new ClaimsPrincipal(new ClaimsIdentity()),
+                authorization,
+                TestContext.Current.CancellationToken);
+        IReadOnlyList<PluginContribution<PluginNavigationItem>> visible =
+            await PluginShellContributions.VisibleNavigationAsync(
+                manager.Current,
+                granted,
+                authorization,
+                TestContext.Current.CancellationToken);
+        Assert.Empty(anonymous);
+        Assert.Equal("Customers", Assert.Single(visible).Value.Label);
     }
 
     private static PluginProfileEntry Entry(string id, string version) => new(
@@ -166,6 +245,22 @@ public sealed class PluginWebTests
         {
             ui.H1(title);
             ui.SPAN(_id);
+        }
+    }
+
+    private sealed class ShellPlugin : IPlugin
+    {
+        public ValueTask ConfigureAsync(IPluginContext context, CancellationToken cancellationToken)
+        {
+            var permission = new PermissionId("crm.read");
+            context.AddPermission(new PermissionDescriptor(permission, "Read CRM"));
+            context.AddNavigation(new PluginNavigationItem(
+                new ContributionId("crm.customers"),
+                "Customers",
+                "/crm/customers",
+                10,
+                new HashSet<PermissionId> { permission }));
+            return ValueTask.CompletedTask;
         }
     }
 

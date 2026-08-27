@@ -429,6 +429,20 @@ public sealed class PluginGenerationManager : IAsyncDisposable
                     !current.Graph.RetirementOrder.Contains(fiber.Entry.EntryId)))
                 .Distinct()
                 .ToArray();
+            PluginDependencyGraph emptyGraph = PluginDependencyGraph.Resolve(
+                [],
+                _hostApi,
+                development: false);
+            Volatile.Write(
+                ref _current,
+                new PluginRuntimeSnapshot(
+                    checked(current.Revision + 1),
+                    emptyGraph,
+                    ImmutableDictionary<PluginEntryId, PluginFiber>.Empty,
+                    new PluginCapabilityStore().Snapshot(),
+                    new PluginContributionStore().Snapshot(),
+                    DateTimeOffset.UtcNow));
+            _subscribers.Clear();
             foreach (PluginFiber fiber in fibers.Where(static fiber => fiber.State == PluginFiberState.Active))
             {
                 fiber.Transition(PluginFiberState.Quiescing);
