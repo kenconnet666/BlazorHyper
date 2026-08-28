@@ -72,13 +72,16 @@ public sealed class PluginRuntimeTests
     public async Task Collectible_plugin_load_does_not_lock_the_managed_stage_file()
     {
         string repository = FindRepositoryRoot();
+        string configuration = new FileInfo(typeof(PluginRuntimeTests).Assembly.Location)
+            .Directory?.Parent?.Name ?? throw new InvalidOperationException(
+                "Could not determine the current build configuration.");
         string sourceAssembly = Path.Combine(
             repository,
             "tests",
             "plugin-fixtures",
             "ZFramework.TestPlugin.V1",
             "bin",
-            "Debug",
+            configuration,
             "net11.0",
             "ZFramework.TestPlugin.dll");
         string stage = Path.Combine(

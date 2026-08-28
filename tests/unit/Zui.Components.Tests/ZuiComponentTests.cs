@@ -98,6 +98,41 @@ public sealed class ZuiComponentTests
         Assert.Contains("--z-color-primary", html, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Dialog_open_state_has_one_owner(bool useTopLayer, bool emitsOpenAttribute)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<CssRegistry>();
+        services.AddScoped<ReactiveRuntime>();
+        services.AddScoped<ICssBrowserBridge, NullBridge>();
+        services.AddScoped<IBehaviorBrowserBridge, NullBehaviorBridge>();
+        services.AddZuiRuntime();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        await using var renderer = new HtmlRenderer(
+            scope.ServiceProvider,
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>());
+
+        HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(
+            () => renderer.RenderComponentAsync<ZuiView>(
+                ParameterView.FromDictionary(
+                    new Dictionary<string, object?>
+                    {
+                        [nameof(ZuiView.Compose)] = (Action<Ui>)(ui =>
+                            ui.ZDialog(
+                                "Confirm",
+                                open: true,
+                                dialog => dialog.ZText("Body"),
+                                useTopLayer: useTopLayer))
+                    })));
+        string html = await renderer.Dispatcher.InvokeAsync(root.ToHtmlString);
+
+        Assert.Equal(emitsOpenAttribute, html.Contains(" open", StringComparison.Ordinal));
+    }
+
     private sealed record Row(int Id, string Name);
 
     private sealed class NullBridge : ICssBrowserBridge

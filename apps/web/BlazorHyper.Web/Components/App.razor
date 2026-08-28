@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
+    <HeadOutlet @rendermode="_headRenderMode" />
     <BasePath />
     <ResourcePreloader />
     <ImportMap AdditionalAttributes="_importMapAttributes" />
-    <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
 <body>
@@ -31,6 +31,7 @@
     [Inject] private IWebHostEnvironment HostEnvironment { get; set; } = null!;
     [Inject] private IZuiRenderOptionsProvider RenderOptionsProvider { get; set; } = null!;
 
+    private static readonly InteractiveServerRenderMode _headRenderMode = new(prerender: false);
     private ZuiRenderOptions _renderOptions = ZuiRenderOptions.Development;
 
     protected override void OnInitialized()

@@ -49,7 +49,7 @@ function retryDelay(attempt) {
 
 let currentReconnection = null;
 
-function startReconnection() {
+function reloadWhenHostReturns() {
   captureCheckpoint();
   let canceled = false;
 
@@ -61,13 +61,14 @@ function startReconnection() {
       }
 
       try {
-        const reconnected = await Blazor.reconnect();
-        if (!reconnected) {
+        const response = await fetch(location.href, {
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+        if (response.ok) {
           location.reload();
           return;
         }
-
-        return;
       } catch {
         // The host is still unavailable. Continue within the bounded retry window.
       }
@@ -90,7 +91,10 @@ await Blazor.start({
   circuit: {
     reconnectionHandler: {
       onConnectionDown() {
-        currentReconnection ??= startReconnection();
+        // A development host restart creates a new server process and invalidates
+        // every previous circuit. Reusing its DOM can make the renderer target
+        // nodes that no longer exist, so wait for the host and reload the document.
+        currentReconnection ??= reloadWhenHostReturns();
       },
       onConnectionUp() {
         currentReconnection?.cancel();

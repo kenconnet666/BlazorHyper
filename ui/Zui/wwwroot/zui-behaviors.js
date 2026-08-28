@@ -185,10 +185,12 @@ export const portal = {
   mount(element, options) {
     const isDialog = element instanceof HTMLDialogElement;
     if (isDialog) {
+      if (!element.isConnected) return { dispose() {} };
       if (element.open) element.close();
       if (options.modal !== false) element.showModal();
       else element.show();
     } else {
+      if (!element.isConnected) return { dispose() {} };
       element.setAttribute("popover", "manual");
       element.showPopover();
     }
@@ -204,6 +206,7 @@ export const portal = {
         options = next;
       },
       dispose() {
+        if (!element.isConnected) return;
         if (isDialog && element.open) element.close();
         else if (!isDialog && element.matches(":popover-open")) element.hidePopover();
       }

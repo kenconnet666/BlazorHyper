@@ -135,7 +135,10 @@ public static partial class ZuiComponents
         bool useTopLayer = true) => ui.DIALOG(dialog =>
     {
         dialog.Attributes.Data("z-component", "dialog");
-        dialog.Attributes.Set(DomAttributeName.Unsafe("open"), open);
+        // The browser behavior owns the open state for Top Layer dialogs. Emitting
+        // the attribute as well would let Blazor and showModal()/close() mutate the
+        // same state independently, which can desynchronize the interactive DOM.
+        dialog.Attributes.Set(DomAttributeName.Unsafe("open"), open && !useTopLayer);
         dialog.Attributes.AriaLabel(title);
         dialog.Attributes.TabIndex(-1);
         dialog.Behavior(ZBuiltInBehaviors.FocusTrap, new ZFocusTrapOptions());
